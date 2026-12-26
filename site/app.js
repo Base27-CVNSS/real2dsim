@@ -124,8 +124,8 @@ async function shelve(id, files) {
   S.mine = [e, ...S.mine.filter(q => q.id !== id)]; if (await maps('readwrite', s => s.put(e)) == null) hint(T('Trình duyệt không cho lưu, nên map sẽ mất khi đóng trang. Bấm Lưu map để giữ lại.', 'This browser does not allow saving, so the map is gone when you close the page. Press Save map to keep it.'), 12000); await openGround(id);
 }
 /** A raw map that was just turned into a ground, and what came with it. */
-async function arrive({ made: { g, picture }, sent }) {
-  const files = await writeMap(g, picture ? { [`${g.id}.jpg`]: await jpeg(picture) } : {}), M = modelsOf(sent, g); if (M) Object.assign(files, M.files, { [`${g.id}.props.json`]: new TextEncoder().encode(JSON.stringify(M.props)) }); await shelve(g.id, files); S.tab = S.plug ? 'check' : 'ground'; draw(); S.plug?.begin?.(); return g;
+async function arrive({ made: { g, picture }, sent }, list = []) {
+  const files = await writeMap(g, picture ? { [`${g.id}.jpg`]: await jpeg(picture) } : {}), M = modelsOf(sent, g); if (M) Object.assign(files, M.files, { [`${g.id}.props.json`]: new TextEncoder().encode(JSON.stringify(M.props)) }); Object.assign(files, await S.plug?.brings?.(sent, g, list)); await shelve(g.id, files); S.tab = S.plug ? 'check' : 'ground'; draw(); S.plug?.begin?.(); return g;
 }
 /** Changes to the map that is open: its name, whether it has a roof, what it is made of, blocks and models added by hand. */
 async function change(o, files = {}, again = false) {
@@ -154,7 +154,7 @@ let choices = null; async function takeFiles(all) { // [{ name, path, file }]: a
     if (!S.up) { hint(T('Trang đang tải. File của bạn sẽ mở ngay sau đó.', 'The page is still loading. Your file opens right after that.'), 0); await S.started; hint(''); }
     const list = await expand(all), Z = findMaps(Object.fromEntries(list.map(f => [f.path.replace(/\\/g, '/'), f])))[0]; if (Z) { const files = {}; for (const n in Z.files) files[n] = await bytes(Z.files[n]); await shelve(Z.id, files); S.tab = S.plug && S.g.own ? 'check' : 'ground'; draw(); return S.g.own && S.plug?.begin?.(); }
     const site = list.find(f => f.name === 'ground.json'), known = site && JSON.parse(await site.file.text()).id; if (known && S.grounds.some(g => g.id === known)) { await openGround(known); return draw(); } // a package that was downloaded here
-    if (!list.some(f => /\.urdf$/i.test(f.name))) { const raw = await findRaw(list); if (raw) return await arrive(raw); }
+    if (!list.some(f => /\.urdf$/i.test(f.name))) { const raw = await findRaw(list); if (raw) return await arrive(raw, list); }
     const pack = list.find(f => /^stack\.json$/i.test(f.name)); if (pack) return openStack(readStack(await pack.file.text()), list.filter(f => f !== pack)); const g = sort(list), conf = g.motors && JSON.parse(await g.motors.file.text()); if (!g.urdf.length) {
       if (g.nets.length) return takePolicy(g); if (g.meshes.length && S.bot) { const m = await meshesFor(S.bot.urdf, g.meshes); if (Object.keys(m).length) useRobot({ ...S.bot, sample: false, meshes: { ...S.bot.meshes, ...m } }, S.opt); } else if (conf && S.bot) motors(conf); else if (g.notes.length && S.brain.files) return takePolicy(g); else return hint(g.notes.length ? T('Đây là file cấu hình của policy. Thả kèm file mạng (.onnx, .pt).', 'This is the settings file of a policy. Drop the network (.onnx, .pt) with it.') : T('Không thấy robot (.urdf), policy (.onnx, .pt) hay map nào trong đó.', 'There is no robot (.urdf), no policy (.onnx, .pt) and no map in there.'), 8000); if (conf && g.meshes.length) motors(conf); return draw(); }
     const texts = await Promise.all(g.urdf.map(async f => ({ name: f.name, text: await f.file.text() }))), real = texts.filter(t => /<robot[\s>]/.test(t.text) && !/<xacro:/.test(t.text)).sort((a, b) => b.text.length - a.text.length), t = real[0] || texts[0]; choices = real.length > 1 ? { real, list: g.meshes } : null; await openURDF(t, g.meshes); if (conf) motors(conf); S.tab = 'robot'; draw(); if (g.nets.length === 1) await takePolicy(g);
@@ -200,7 +200,7 @@ addEventListener('drop', async e => { e.preventDefault(); deep = 0; $('over').hi
 for (const i of ['files', 'folder']) $(i).onchange = e => { takeFiles([...e.target.files].map(f => ({ name: f.name, path: f.webkitRelativePath || f.name, file: f }))); e.target.value = ''; };
 
 // ---------- panels
-window.r2d.plug = f => { S.plug = f({ S, view, hint, draw, change, bytes, save, openGround, sky, inside, T, lang }); P.check = S.plug.panel; if (S.tab === 'ground') draw(); }; // a step that only runs on the site can join in here, see tools/build_site.mjs
+window.r2d.plug = f => { S.plug = f({ S, view, hint, draw, change, bytes, save, openGround, sky, inside, pause: on => W && send('pause', { on }), T, lang }); P.check = S.plug.panel; if (S.tab === 'ground') draw(); }; // a step that only runs on the site can join in here, see tools/build_site.mjs
 const P = panels({ S, view, robots, choices: () => choices, latest: () => latest }), map = drawing({ S, view, more: (a, b) => P.more(a, b), latest: () => latest, lang, send, draw: f => draw(f), hint, save, legs: () => P.legsName() }); P.map = async () => map.html(); new ResizeObserver(() => { if (S.tab === 'map') map.wires(); }).observe($('body'));
 const parts = () => { const c = $('body').querySelector('[data-form="credit"]')?.value || '', u = $('parts'); if (u) u.innerHTML = creditParts(c, S.g).map(([t, ok]) => `<li>${esc(t)}<span class="tag ${ok ? '' : 'not'}">${ok ? T('có', 'found') : T('thiếu', 'missing')}</span></li>`).join(''); };
 async function draw(focus) {

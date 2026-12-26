@@ -76,7 +76,7 @@ const does = {
   layers(m) { for (const k of ['guide', 'others', 'motors', 'hidden']) if (m[k]) layers[k] = m[k]; if (!sim) return; dress(); if (sim.fallen === 'policy') { sim.place(...where()); start(); } }, // a run that a fault in the code ended goes on from where it stood once the code is right
   /** What another thread needs to do this run again (why it fell), or to try the policy one input at a time. */
   pack(m) { if (!sim || !made) return; const P = use?.P && !(use.net instanceof Link) ? use.P : null; say('pack', { want: m.want, pack: { robot: { urdf: made.urdf, meshes: made.meshes, setup: made.setup, ready: made.ready, net: made.net, friction: made.friction, blocks: made.blocks, soil: made.soil, cls: made.weather ? cls : null }, brain: brain?.kind === 'file' ? { kind: 'file', files: brain.files } : brain?.kind === 'code' ? { kind: 'code', code: brain.code } : { kind: outside() ? 'none' : 'gait' }, P, at: tape.at, tape, end: { k: sim.k, qpos: Array.from(sim.d.qpos.subarray(0, 7 + sim.n)), fell: sim.fallen } } }); },
-  log() { say('log', { table: sim?.log.table() ?? null, first: sim?.log.first }); }, pause(m) { paused = m.on; last = performance.now(); acc = 0; },
+  log() { say('log', { table: sim?.log.table() ?? null, first: sim?.log.first }); }, pause(m) { paused = m.on; last = performance.now(); acc = wall = ran = 0; fast = 1; },
 };
 onmessage = async e => { if (!['log', 'pause', 'pack'].includes(e.data.t)) { calm = sim?.k ?? 0; if (e.data.t === 'wake') { awake = true; return; } } try { await does[e.data.t](e.data); } catch (x) { fail(x, e.data.t); } };
 
