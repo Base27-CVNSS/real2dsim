@@ -21,7 +21,7 @@ const dice = s => () => (s = Math.imul(s ^ s >>> 15, s | 1), s ^= s + Math.imul(
 export const SWAPS = {
   delay: { motors: { delay: 0 } }, torque: { motors: { torque: 1 } }, stiffness: { motors: { stiffness: 1 } }, hidden: { open: true }, sheet: { sheet: true }, others: { others: true }, surface: { dry: true }, wind: { w: w => ({ ...w, wind: 0 }) }, shape: { floor: true },
   all: { floor: true, dry: true, w: w => ({ ...w, wind: 0 }), motors: PLAIN, others: true, sheet: true, open: true },
-  water: { w: w => ({ ...w, rain: 0, minutes: 0, after: 0 }) }, cold: { w: w => ({ ...w, temp: 15, snow: 0, frost: 0 }) }, loose: { w: w => ({ ...w, soft: 0 }) }, dust: { w: w => ({ ...w, dust: 0 }) },
+  water: { w: w => ({ ...w, rain: 0, minutes: 0, after: 0, now: null }) }, cold: { w: w => ({ ...w, temp: 15, snow: 0, frost: 0 }) }, loose: { w: w => ({ ...w, soft: 0 }) }, dust: { w: w => ({ ...w, dust: 0 }) },
   slow: { pace: .5 }, strong: { motors: { torque: 2 } }, best: { w: w => ({ ...w, grip: 1 }) }, // best: the highest grip anyone has published for this surface in this weather
 };
 const LAYER = ['delay', 'torque', 'stiffness'];

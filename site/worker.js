@@ -50,7 +50,7 @@ function* pickOne(net, L) { const G = choose(mj, body.rob, body.an, sheetOf(made
 const does = {
   lang(m) { setLang(m.lang); },
   async init(m) { setLang(m.lang); mj = await load(); say('engine'); },
-  ground(m) { sim?.free(); sim = null; g = m.g; cls = null; has = ''; wet = null; },
+  ground(m) { const at = m.stay && sim ? where() : null; sim?.free(); sim = null; g = m.g; cls = null; has = ''; wet = null; if (at) return does.robot({ ...made, at }); }, // stay: the same place with other heights, the robot stands on them where it was
   robot(m) { const again = !!m.at; if (!again) { job = null; use = null; asked++; } build(m, m.at); tell(); if (again) return; say('robot', { set: sim.set, kind: sim.an.kind, warn: sim.rob.warn, len: sim.cum.at(-1) }); if (ros && !ros.dead) ros.names = sim.set.joints.map(j => j.name); if (outside()) return does.brain({ brain }); }, // the policy is fitted anew to the robot now standing there
   /** Other weather. The robot stays where it is, the scene is only built anew when the shape of the ground (snow, ice) or its give changes. w = null: no weather. */
   weather(m) {
