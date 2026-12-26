@@ -17,9 +17,18 @@ const SEC_HEADERS = {
   'strict-transport-security': 'max-age=31536000; includeSubDomains',
   'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()'
 };
+// An answer of /mcp or /api/* is data, never a page: nothing in it may run, load, be framed, be kept, or pass its address on.
+const ANSWER_HEADERS = {
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+  'cross-origin-resource-policy': 'same-origin',
+  'referrer-policy': 'no-referrer',
+  'cache-control': 'no-store'
+};
+const isAnswer = p => p === '/mcp' || p.startsWith('/api/');
 
-function sec(res) {
+function sec(res, answer) {
   const h = new Headers(res.headers);
+  if (answer) for (const [k, v] of Object.entries(ANSWER_HEADERS)) h.set(k, v);
   for (const [k, v] of Object.entries(SEC_HEADERS)) if (!h.has(k)) h.set(k, v);
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
 }
@@ -64,107 +73,119 @@ const sized = (body, n) => globalThis.FixedLengthStream ? body.pipeThrough(new F
 
 /** The Worker. grade(measurements, objects) -> verdict: the map grading of real2dsim.com, which tools/build_site.mjs plugs in from outside this repository. */
 export const site = ({ grade = null } = {}) => ({
+  /** Every way out of the Worker, faults included, passes here once and gets its headers. */
   async fetch(req, env) {
-    const u = new URL(req.url);
-    const lowPath = u.pathname.toLowerCase();
-
-    // Block internal pre-built packs, private checkup core, and direct /kit/* downloads (except L1 bridge serve_policy.py).
-    if (lowPath.startsWith('/pack/') || lowPath === '/checkup_core.js') {
-      return sec(new Response('', { status: 404 }));
+    const { pathname } = new URL(req.url);
+    let res;
+    try {
+      res = await answer(req, env, grade);
+    } catch (e) {
+      console.error('server_error', pathname, e?.name); // no message: it can quote what was sent in
+      res = new Response('Service unavailable', { status: 500, headers: { 'content-type': 'text/plain; charset=utf-8' } });
     }
-    if (lowPath.startsWith('/kit/')) {
-      if (u.pathname !== '/kit/serve_policy.py' || (req.method !== 'GET' && req.method !== 'HEAD')) {
-        return sec(new Response('', { status: 404 }));
-      }
-      const r = await env.ASSETS.fetch(new URL('/kit/serve_policy.py', u.origin));
-      if (!r.ok) return sec(new Response('', { status: 404 }));
-      const h = new Headers(r.headers);
-      h.set('content-type', 'text/x-python; charset=utf-8');
-      h.set('content-disposition', 'attachment; filename="serve_policy.py"');
-      return sec(new Response(req.method === 'HEAD' ? null : r.body, { status: r.status, headers: h }));
-    }
-
-    const get = async p => { const r = await env.ASSETS.fetch(new URL('/' + p, u.origin)); if (!r.ok) throw new Error('asset_error'); return r; };
-    const bytes = async p => new Uint8Array(await (await get(p)).arrayBuffer());
-
-    if (u.pathname.startsWith('/media/')) {
-      const r = await env.ASSETS.fetch(new URL(u.pathname, u.origin));
-      if (!r.ok) return sec(r);
-      const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get('range') || '');
-      if (!m) {
-        const h = new Headers(r.headers);
-        h.set('accept-ranges', 'bytes');
-        return sec(new Response(r.body, { status: r.status, headers: h }));
-      }
-      const total = +(r.headers.get('content-length') || 0), a = +m[1], h = new Headers(r.headers);
-      const whole = total > 0 && r.body ? null : new Uint8Array(await r.arrayBuffer()), size = whole ? whole.length : total, z = Math.min(m[2] ? +m[2] : size - 1, size - 1);
-      if (!Number.isFinite(a) || a > z) { if (!whole) r.body.cancel().catch(() => {}); return sec(new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } })); }
-      h.set('content-range', `bytes ${a}-${z}/${size}`);
-      h.set('accept-ranges', 'bytes');
-      h.set('content-length', String(z - a + 1));
-      return sec(new Response(whole ? whole.subarray(a, z + 1) : sized(sliceStream(r.body, a, z), z - a + 1), { status: 206, headers: h }));
-    }
-
-    const ip = req.headers.get('cf-connecting-ip') || 'unknown';
-    const isApiOrMcp = u.pathname === '/mcp' || u.pathname.startsWith('/api/');
-
-    if (isApiOrMcp && !(env.PASS_SECRET?.length >= 32)) {
-      return sec(new Response('Service unavailable', { status: 500, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } }));
-    }
-
-    if ((u.pathname === '/api/pass' || u.pathname === '/api/kit') && req.method === 'POST') {
-      const lim = await checkEdgeLimit(env, 'PASS_LIMITER', `${u.pathname.slice(5)}:${ip}`);
-      if (!lim.ok) {
-        return sec(new Response(JSON.stringify({ ok: false, missing: [lim.status === 503 ? 'Service unavailable' : 'Too many requests at once. Wait a minute and try again.'] }), { status: lim.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60' } }));
-      }
-    }
-    if (u.pathname === '/api/download') {
-      const lim = await checkEdgeLimit(env, 'DOWNLOAD_LIMITER', `dl:${ip}`);
-      if (!lim.ok) {
-        return sec(new Response(lim.status === 503 ? 'Service unavailable' : 'Too many downloads at once. Wait a minute and open the link again.\nNhiều người đang tải cùng lúc. Đợi một phút rồi mở lại link.', { status: lim.status, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60' } }));
-      }
-      const pass = u.searchParams.get('pass') || '';
-      const sig = pass.includes('.') ? pass.split('.')[1] : '';
-      if (sig) {
-        const tlim = await checkEdgeLimit(env, 'TOKEN_LIMITER', `tok:${sig}`);
-        if (!tlim.ok) {
-          return sec(new Response(tlim.status === 503 ? 'Service unavailable' : 'This link has been used too many times. Ask for a new one on the page or through MCP.\nLink này đã dùng quá nhiều lần. Xin lại từ trang hoặc qua MCP.', { status: tlim.status, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60' } }));
-        }
-      }
-    }
-    if (grade && u.pathname === '/api/checkup/evaluate' && req.method === 'POST') {
-      const lim = await checkEdgeLimit(env, 'CHECKUP_LIMITER', `chk:${ip}`);
-      if (!lim.ok) {
-        return sec(new Response(JSON.stringify({ ok: false, error: lim.status === 503 ? 'Service unavailable' : 'Too many requests' }), { status: lim.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60' } }));
-      }
-    }
-    if (u.pathname === '/mcp' && req.method === 'POST') {
-      const lim = await checkEdgeLimit(env, 'MCP_LIMITER', `mcp:${ip}`);
-      if (!lim.ok) {
-        return sec(new Response(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32000, message: lim.status === 503 ? 'Service unavailable' : 'Too many requests' } }), { status: lim.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60', ...mcpCors(req, u) } }));
-      }
-    }
-
-    if (!isApiOrMcp) {
-      return sec(await env.ASSETS.fetch(req));
-    }
-
-    const cHash = await clientHash(ip, env.PASS_SECRET);
-    const app = makeApp({
-      secret: env.PASS_SECRET,
-      minReadMs: typeof env.MCP_MIN_READ_MS === 'number' ? env.MCP_MIN_READ_MS : 5000,
-      asset: bytes,
-      made: async id => {
-        const dir = await bytes(`pack/${id}.list`);
-        return { dir, body: (await get(`pack/${id}.files`)).body, size: +(await (await get(`pack/${id}.size`)).text()) };
-      },
-      kit: () => bytes('pack/kit.zip'),
-      grade,
-      limitDownload: async () => (await checkEdgeLimit(env, 'MCP_LINK_LIMITER', `mcpdl:${ip}`)).ok
-    });
-    const res = await app(req, { clientKey: cHash });
-    return sec(res || await env.ASSETS.fetch(req));
+    return sec(res, isAnswer(pathname));
   }
 });
+
+async function answer(req, env, grade) {
+  const u = new URL(req.url);
+  const lowPath = u.pathname.toLowerCase();
+
+  // Block internal pre-built packs, private checkup core, and direct /kit/* downloads (except L1 bridge serve_policy.py).
+  if (lowPath.startsWith('/pack/') || lowPath === '/checkup_core.js') {
+    return new Response('', { status: 404 });
+  }
+  if (lowPath.startsWith('/kit/')) {
+    if (u.pathname !== '/kit/serve_policy.py' || (req.method !== 'GET' && req.method !== 'HEAD')) {
+      return new Response('', { status: 404 });
+    }
+    const r = await env.ASSETS.fetch(new URL('/kit/serve_policy.py', u.origin));
+    if (!r.ok) return new Response('', { status: 404 });
+    const h = new Headers(r.headers);
+    h.set('content-type', 'text/x-python; charset=utf-8');
+    h.set('content-disposition', 'attachment; filename="serve_policy.py"');
+    return new Response(req.method === 'HEAD' ? null : r.body, { status: r.status, headers: h });
+  }
+
+  const get = async p => { const r = await env.ASSETS.fetch(new URL('/' + p, u.origin)); if (!r.ok) throw new Error('asset_error'); return r; };
+  const bytes = async p => new Uint8Array(await (await get(p)).arrayBuffer());
+
+  if (u.pathname.startsWith('/media/')) {
+    const r = await env.ASSETS.fetch(new URL(u.pathname, u.origin));
+    if (!r.ok) return r;
+    const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get('range') || '');
+    if (!m) {
+      const h = new Headers(r.headers);
+      h.set('accept-ranges', 'bytes');
+      return new Response(r.body, { status: r.status, headers: h });
+    }
+    const total = +(r.headers.get('content-length') || 0), a = +m[1], h = new Headers(r.headers);
+    const whole = total > 0 && r.body ? null : new Uint8Array(await r.arrayBuffer()), size = whole ? whole.length : total, z = Math.min(m[2] ? +m[2] : size - 1, size - 1);
+    if (!Number.isFinite(a) || a > z) { if (!whole) r.body.cancel().catch(() => {}); return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } }); }
+    h.set('content-range', `bytes ${a}-${z}/${size}`);
+    h.set('accept-ranges', 'bytes');
+    h.set('content-length', String(z - a + 1));
+    return new Response(whole ? whole.subarray(a, z + 1) : sized(sliceStream(r.body, a, z), z - a + 1), { status: 206, headers: h });
+  }
+
+  const ip = req.headers.get('cf-connecting-ip') || 'unknown';
+  const isApiOrMcp = isAnswer(u.pathname);
+
+  if (isApiOrMcp && !(env.PASS_SECRET?.length >= 32)) {
+    return new Response('Service unavailable', { status: 500, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+
+  if ((u.pathname === '/api/pass' || u.pathname === '/api/kit') && req.method === 'POST') {
+    const lim = await checkEdgeLimit(env, 'PASS_LIMITER', `${u.pathname.slice(5)}:${ip}`);
+    if (!lim.ok) {
+      return new Response(JSON.stringify({ ok: false, missing: [lim.status === 503 ? 'Service unavailable' : 'Too many requests at once. Wait a minute and try again.'] }), { status: lim.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60' } });
+    }
+  }
+  if (u.pathname === '/api/download') {
+    const lim = await checkEdgeLimit(env, 'DOWNLOAD_LIMITER', `dl:${ip}`);
+    if (!lim.ok) {
+      return new Response(lim.status === 503 ? 'Service unavailable' : 'Too many downloads at once. Wait a minute and open the link again.\nNhiều người đang tải cùng lúc. Đợi một phút rồi mở lại link.', { status: lim.status, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60' } });
+    }
+    const pass = u.searchParams.get('pass') || '';
+    if (pass) {
+      const tlim = await checkEdgeLimit(env, 'TOKEN_LIMITER', `tok:${pass.slice(-22)}`); // the seal at the end of the link
+      if (!tlim.ok) {
+        return new Response(tlim.status === 503 ? 'Service unavailable' : 'This link has been used too many times. Ask for a new one on the page or through MCP.\nLink này đã dùng quá nhiều lần. Xin lại từ trang hoặc qua MCP.', { status: tlim.status, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60' } });
+      }
+    }
+  }
+  if (grade && u.pathname === '/api/checkup/evaluate' && req.method === 'POST') {
+    const lim = await checkEdgeLimit(env, 'CHECKUP_LIMITER', `chk:${ip}`);
+    if (!lim.ok) {
+      return new Response(JSON.stringify({ ok: false, error: lim.status === 503 ? 'Service unavailable' : 'Too many requests' }), { status: lim.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60' } });
+    }
+  }
+  if (u.pathname === '/mcp' && req.method === 'POST') {
+    const lim = await checkEdgeLimit(env, 'MCP_LIMITER', `mcp:${ip}`);
+    if (!lim.ok) {
+      return new Response(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32000, message: lim.status === 503 ? 'Service unavailable' : 'Too many requests' } }), { status: lim.status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '60', ...mcpCors(req, u) } });
+    }
+  }
+
+  if (!isApiOrMcp) {
+    return await env.ASSETS.fetch(req);
+  }
+
+  const cHash = await clientHash(ip, env.PASS_SECRET);
+  const app = makeApp({
+    secret: env.PASS_SECRET,
+    minReadMs: typeof env.MCP_MIN_READ_MS === 'number' ? env.MCP_MIN_READ_MS : 5000,
+    asset: bytes,
+    made: async id => {
+      const dir = await bytes(`pack/${id}.list`);
+      return { dir, body: (await get(`pack/${id}.files`)).body, size: +(await (await get(`pack/${id}.size`)).text()) };
+    },
+    kit: () => bytes('pack/kit.zip'),
+    grade,
+    limitDownload: async token => (await checkEdgeLimit(env, 'MCP_LINK_LIMITER', token ? `rules:${token.slice(-22)}` : `mcpdl:${ip}`)).ok
+  });
+  const res = await app(req, { clientKey: cHash });
+  return res || await env.ASSETS.fetch(req);
+}
 
 export default site();

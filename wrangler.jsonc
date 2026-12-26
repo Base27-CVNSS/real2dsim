@@ -11,6 +11,8 @@
   ],
   "observability": {
     "enabled": true,
+    // a download link never reaches the logs or traces
+    "redact_query_string": true,
     "traces": { "enabled": true }
   },
   // per address and minute. 60 links and 60 downloads: a class of 40 shares one school address

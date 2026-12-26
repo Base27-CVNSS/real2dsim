@@ -114,43 +114,33 @@ export function makeApp({ asset, secret, made, kit = async () => zip(await kitCo
     return catalogCache;
   };
 
-  // ---- Signed 10-minute tokens (both rules_token and download pass), stateless & client-bound
-  const key = crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
-  const signObj = async obj => {
-    const p = b64(enc.encode(JSON.stringify(obj)));
-    return `${p}.${b64(new Uint8Array(await crypto.subtle.sign('HMAC', await key, enc.encode(p))))}`;
+  // ---- Sealed 10-minute tokens, the rules_token and the download link: AES-256-GCM, so a link in a chat or in the history of a browser tells nothing about the person. Nothing is stored.
+  const key = crypto.subtle.importKey('raw', enc.encode(secret), 'HKDF', false, ['deriveKey']).then(k =>
+    crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: enc.encode('real2dsim tokens 2') }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']));
+  const how = (kind, iv) => ({ name: 'AES-GCM', iv, additionalData: enc.encode(kind) });
+  const seal = async (kind, r) => {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const box = new Uint8Array(await crypto.subtle.encrypt(how(kind, iv), await key, enc.encode(JSON.stringify({ ...r, exp: Date.now() + 600e3 }))));
+    const u = new Uint8Array(12 + box.length);
+    u.set(iv); u.set(box, 12);
+    return b64(u);
   };
-  const verifyObj = async t => {
+  const open = async (kind, t) => {
     try {
-      const [p, s] = String(t || '').split('.');
-      if (!p || !s) return null;
-      if (!await crypto.subtle.verify('HMAC', await key, un(s), enc.encode(p))) return null;
-      const r = JSON.parse(new TextDecoder().decode(un(p)));
+      const u = un(t);
+      if (b64(u) !== t) return null; // one spelling per token: the limit per link counts spellings
+      const r = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(how(kind, u.subarray(0, 12)), await key, u.subarray(12))));
       return r.exp > Date.now() ? r : null;
     } catch {
       return null;
     }
   };
-  const seal = async r => signObj({ ...r, typ: 'dl', exp: Date.now() + 600e3 });
-  const open = async (t, clientKey) => {
-    const r = await verifyObj(t);
-    if (!r || r.typ !== 'dl') return null;
-    if (r.ck && clientKey && r.ck !== clientKey) return null;
-    return r;
-  };
 
-  async function issueRulesToken(clientKey) {
-    const now = Date.now();
-    return signObj({ typ: 'rules', c: RULES.code, iat: now, exp: now + 600e3, ck: clientKey || '' });
-  }
-
-  async function verifyRulesToken(tok, clientKey, l) {
-    const r = await verifyObj(tok);
-    if (!r || r.typ !== 'rules' || r.c !== RULES.code) {
+  // Not tied to an address: an assistant in the cloud may read the rules from one and ask for the link from another.
+  async function verifyRulesToken(tok, l) {
+    const r = await open('rules', tok);
+    if (!r || r.c !== RULES.code) {
       return { ok: false, msg: inLang(l, () => T('Thiếu hoặc sai mã xác nhận đã đọc luật (rules_token từ read_rules).', 'Missing or invalid rules_token from read_rules.')) };
-    }
-    if (r.ck && clientKey && r.ck !== clientKey) {
-      return { ok: false, msg: inLang(l, () => T('Mã rules_token không khớp phiên hiện tại. Hãy gọi lại read_rules.', 'rules_token does not match this session. Call read_rules again.')) };
     }
     if (Date.now() - Number(r.iat || 0) < minReadMs) {
       return { ok: false, msg: inLang(l, () => T('Vui lòng để người dùng đọc kỹ các quy tắc trước khi xin tải (chờ vài giây).', 'Please let the user read the rules before requesting a download.')) };
@@ -159,21 +149,21 @@ export function makeApp({ asset, secret, made, kit = async () => zip(await kitCo
   }
 
   // A link from the page opens only at the address that asked for it. One from MCP cannot: an assistant in the cloud asks for it and the person opens it at home.
-  async function request(r, origin, l, clientKey, { requireToken = false, anywhere = false } = {}) {
+  async function request(r, origin, l, { clientKey = '', requireToken = false } = {}) {
     const g = await meta(r?.ground);
     const missing = inLang(l, () => [...checkRequest(r, g), ...(g ? checkHumanFields(r) : [])]);
     if (requireToken) {
-      const vt = await verifyRulesToken(r?.rules_token, clientKey, l);
+      const vt = await verifyRulesToken(r?.rules_token, l);
       if (!vt.ok) missing.unshift(vt.msg);
     }
     if (missing.length) return { ok: false, missing };
     const f = k => String(r[k]).trim();
     return {
       ok: true,
-      link: `${origin}/api/download?pass=${await seal({
+      link: `${origin}/api/download?pass=${await seal('link', {
         ground: g.id,
         lang: l,
-        ck: anywhere ? '' : clientKey || '',
+        ck: clientKey,
         name: f('name'),
         school: f('school'),
         purpose: f('purpose'),
@@ -216,8 +206,8 @@ export function makeApp({ asset, secret, made, kit = async () => zip(await kitCo
       name: 'read_rules',
       description: 'Read this first: attribution rules, rules_code, and a short-lived rules_token required before requesting a preset ground download.',
       inputSchema: S({}),
-      run: async (a, o, W, l, ck) => {
-        const rules_token = await issueRulesToken(ck);
+      run: async (a, o, W) => {
+        const rules_token = await seal('rules', { c: RULES.code, iat: Date.now() });
         return W(() => ({ rules_code: RULES.code, rules_token, min_read_seconds: Math.ceil(minReadMs / 1000), rules: RULES.list, links: LINKS }));
       }
     },
@@ -344,22 +334,26 @@ export function makeApp({ asset, secret, made, kit = async () => zip(await kitCo
     },
     {
       name: 'download_ground',
-      description: 'Request a short-lived, session-bound download link for one preset ground after the user has read and accepted the rules (requires rules_token from read_rules).',
+      description: 'Request a short-lived download link for one preset ground after the user has read and accepted the rules (requires rules_token from read_rules).',
       inputSchema: S({
         ground: str('preset ground id from list_grounds'),
         rules_code: str('rules_code from read_rules'),
-        rules_token: str('signed rules_token returned by read_rules'),
+        rules_token: str('rules_token returned by read_rules, copied exactly'),
         person_agreed: { type: 'boolean', description: 'true only if the user explicitly agreed to the rules' },
         name: str('real user name'),
         school: str('real school, lab, team or organization'),
         purpose: str('specific intended use, at least 25 characters and 4 distinct words'),
         credit: str('attribution line matching ground_source.credit_must_contain')
       }, ['ground', 'rules_code', 'rules_token', 'person_agreed', 'name', 'school', 'purpose', 'credit']),
-      run: async (a, o, W, l, ck) => {
-        if (limitDownload && !(await limitDownload(ck))) {
-          throw new RobotError(inLang(l, () => T('Quá nhiều yêu cầu tải cùng lúc. Đợi một phút rồi thử lại.', 'Too many download requests at once. Wait a minute and try again.')));
-        }
-        const r = await request(a, o, l, ck, { requireToken: true, anywhere: true });
+      run: async (a, o, W, l) => {
+        const allow = async token => {
+          if (limitDownload && !(await limitDownload(token))) {
+            throw new RobotError(inLang(l, () => T('Quá nhiều yêu cầu tải cùng lúc. Đợi một phút rồi thử lại.', 'Too many download requests at once. Wait a minute and try again.')));
+          }
+        };
+        await allow();
+        const r = await request(a, o, l, { requireToken: true });
+        if (r.ok) await allow(a.rules_token); // one reading of the rules, used from many addresses
         return W(() => {
           if (!r.ok) throw new RobotError(T('Chưa tải được:', 'No download yet:') + '\n- ' + r.missing.join('\n- '));
           return {
@@ -372,7 +366,7 @@ export function makeApp({ asset, secret, made, kit = async () => zip(await kitCo
   ];
 
   const VERS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
-  async function rpc(m, origin, l, ck) {
+  async function rpc(m, origin, l) {
     const ok = result => ({ jsonrpc: '2.0', id: m.id, result });
     const err = (code, message) => ({ jsonrpc: '2.0', id: m?.id ?? null, error: { code, message } });
     if (!m || typeof m !== 'object' || Array.isArray(m) || m.jsonrpc !== '2.0' || typeof m.method !== 'string') {
@@ -400,7 +394,7 @@ export function makeApp({ asset, secret, made, kit = async () => zip(await kitCo
           return err(-32602, 'Invalid arguments');
         }
         try {
-          return ok({ content: [{ type: 'text', text: JSON.stringify(await t.run(args ?? {}, origin, f => inLang(l, f), l, ck), null, 1) }] });
+          return ok({ content: [{ type: 'text', text: JSON.stringify(await t.run(args ?? {}, origin, f => inLang(l, f), l), null, 1) }] });
         } catch (e) {
           if (!(e instanceof RobotError)) console.error('mcp_internal_error');
           return ok({
@@ -429,7 +423,7 @@ export function makeApp({ asset, secret, made, kit = async () => zip(await kitCo
       if (Array.isArray(m)) {
         return json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Batch requests are not supported' } }, 400, cors);
       }
-      const r = await rpc(m, u.origin, l, ck);
+      const r = await rpc(m, u.origin, l);
       return r ? json(r, 200, cors) : new Response(null, { status: 202, headers: cors });
     }
     if (grade && u.pathname === '/api/checkup/evaluate' && req.method === 'POST') {
@@ -453,12 +447,12 @@ export function makeApp({ asset, secret, made, kit = async () => zip(await kitCo
     if (u.pathname === '/api/pass' && req.method === 'POST') {
       let r;
       try { r = JSON.parse((await req.text()).slice(0, 8000)); } catch { return json({ ok: false, missing: ['The request is damaged.'] }, 400); }
-      const a = await request(r, u.origin, r?.lang === 'vi' ? 'vi' : 'en', ck, { requireToken: false });
+      const a = await request(r, u.origin, r?.lang === 'vi' ? 'vi' : 'en', { clientKey: ck });
       return json(a, a.ok ? 200 : 422);
     }
     if (u.pathname === '/api/download') {
-      const r = await open(u.searchParams.get('pass'), ck);
-      if (!r) {
+      const r = await open('link', u.searchParams.get('pass'));
+      if (!r || (r.ck && r.ck !== ck)) {
         return new Response('This link has expired or is not valid. Ask for a new one on the page or through MCP.\nLink đã hết hạn hoặc không đúng. Xin lại từ trang hoặc qua MCP.', { status: 403, headers: { 'content-type': 'text/plain; charset=utf-8' } });
       }
       return new Response(await pack(r), {
