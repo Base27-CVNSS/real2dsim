@@ -43,7 +43,7 @@ None of the third-party components listed below are relicensed to MPL-2.0 or Apa
 
 | Part | Files | Licence | Upstream Source & Authors |
 |---|---|---|---|
-| Five LiDAR grounds | `site/data/` | [CC BY-SA 4.0](LICENSE-GROUNDS) | [GrandTour](https://grand-tour.leggedrobotics.com/), Robotic Systems Lab, ETH Zurich (arXiv:2602.18164), adapted by real2Dsim |
+| Six LiDAR grounds | `site/data/` | [CC BY-SA 4.0](LICENSE-GROUNDS) | [GrandTour](https://grand-tour.leggedrobotics.com/), Robotic Systems Lab, ETH Zurich (arXiv:2602.18164), adapted by real2Dsim |
 | Isaac Lab robot reference parameters (standing poses, motor gains, action scales) | `site/lib/known.js`, `site/lib/LICENSE-isaaclab.txt` | [BSD-3-Clause](site/lib/LICENSE-isaaclab.txt) | [Isaac Lab](https://github.com/isaac-sim/IsaacLab) v2.2.0, Copyright (c) 2022-2025, The Isaac Lab Project Developers (additional small JS glue in `known.js` by Phan Tran Anh Quan is provided under the same BSD-3-Clause terms) |
 | Unitree Go2 model | `site/robots/go2/` | [BSD-3-Clause](site/robots/go2/LICENSE) | [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie), Unitree Robotics |
 | Unitree G1 model | `site/robots/unitree_g1/` | [BSD-3-Clause](site/robots/unitree_g1/LICENSE) | MuJoCo Menagerie, Unitree Robotics |
@@ -51,11 +51,11 @@ None of the third-party components listed below are relicensed to MPL-2.0 or Apa
 | Walking policies of G1 and T1, with joint gains & standing poses | `walk.onnx` and `setup.json` in `site/robots/unitree_g1/` and `site/robots/booster_t1/` | [Apache-2.0](site/robots/unitree_g1/LICENSE-walk.onnx) | [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground), Google DeepMind |
 | Clearpath Husky A200 & Jackal J100 models | `site/robots/clearpath_husky_a200/`, `site/robots/clearpath_jackal_j100/` | [BSD-3-Clause](site/robots/clearpath_husky_a200/LICENSE) | [clearpath_common](https://github.com/clearpathrobotics/clearpath_common), Clearpath Robotics |
 | SpotMicro test model | `test/robots/spotmicro/` | [MIT](test/robots/spotmicro/LICENSE) | Copyright (c) 2020 mike4192 |
-| Trees and bushes | `site/assets/` | [MIT](site/assets/LICENSES.txt) | [ProcThreeTree](https://github.com/SamG-Coder/ProcThreeTree), SamG-Coder and contributors |
+| Trees, bushes, ferns and boulders | `site/assets/` | [MIT](site/assets/LICENSES.txt) | [ProcThreeTree](https://github.com/SamG-Coder/ProcThreeTree), SamG-Coder and contributors |
 | Vehicles, firewood, pallets, timber rail | `site/assets/` | [CC BY 4.0](site/assets/LICENSES.txt) | Real2Sim3D, created with Meshy |
 | MuJoCo for the browser | `site/vendor/mujoco/` | [Apache-2.0](site/vendor/mujoco/LICENSE.txt) | DeepMind Technologies Limited (`@mujoco/mujoco`) |
 | IBM Plex Sans typeface | `site/fonts/` | [SIL OFL 1.1](site/fonts/LICENSE-IBM-PLEX.txt) | [IBM Plex](https://github.com/IBM/plex), Copyright 2019 IBM Corp. |
-| Pictures of the five grounds | `site/pictures/` (`duong-nhua`, `cong-truong`, `loi-la-rung`, `loi-da`, `doc-rung`) | CC BY-SA 4.0 | Rendered by the page from the GrandTour grounds above |
+| Pictures of the six grounds | `site/pictures/` (`duong-nhua`, `cong-truong`, `loi-la-rung`, `loi-da`, `doc-rung`, `bai-go-rung`) | CC BY-SA 4.0 | Rendered by the page from the GrandTour grounds above |
 | Pictures of the five robots | `site/pictures/` (named after the folders in `site/robots/`) | Licence of each robot model above | Rendered by the page from those models |
 | three.js | `site/vendor/three/` | [MIT](site/vendor/three/LICENSE.txt) | three.js authors |
 | Soil plate-test data (refitted numbers cited in `site/lib/soil.js` and `kit/real2dsim_env.py`) | Referenced in `site/lib/soil.js`, `kit/real2dsim_env.py` | CC BY 4.0 (refitted) | [Terramechanics Reference Data](https://zenodo.org/records/24634640), UW-Madison |

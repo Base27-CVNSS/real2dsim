@@ -203,5 +203,46 @@
    "fill_max_m": 0.5,
    "fill_patch_m2": 0.3
   }
+ },
+ {
+  "id": "bai-go-rung",
+  "name": "Lối bãi gỗ ven rừng",
+  "note": "Đường sỏi phủ lá dọc bãi củi ven rừng dài 18,1 m, có xe van, lán củi, đống gỗ, đá tảng và cây rừng để thử cảm biến.",
+  "name_en": "Forest timber yard",
+  "note_en": "An 18.1 m leaf-strewn gravel track past a parked van, firewood sheds, lumber stacks, boulders and forest trees for sensor testing.",
+  "mission": "2024-11-04-16-05-00",
+  "stats": {
+   "walk_m": 18.1,
+   "walk_s": 24.9,
+   "rise_m": -0.94,
+   "slope_deg": 4.6,
+   "rough_cm": 1.4,
+   "rough_p90_cm": 4.8,
+   "removed_pct": 5.1,
+   "cam_over_ground_cm": [
+    67,
+    70,
+    75
+   ],
+   "ground_points": 755249,
+   "map_points": 34937904,
+   "points_per_m2": 1554,
+   "points_per_cell": 6,
+   "spread_cm": 1.6,
+   "area_m2": 486,
+   "strip_m2": 112.8,
+   "strip_seen_pct": 87,
+   "seen_pct": 70,
+   "points_30m": 20974392,
+   "scene_points": 320000,
+   "coloured_ground_pct": 14,
+   "coloured_scene_pct": 15,
+   "blocks": 762,
+   "pictures": 160,
+   "passer_cells": 0,
+   "solid_cells": 3062,
+   "fill_max_m": 0.65,
+   "fill_patch_m2": 0.4
+  }
  }
 ]

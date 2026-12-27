@@ -22,7 +22,7 @@ node server/dev.mjs
 
 Open http://localhost:8120. There is no build step and nothing to download from npm.
 
-## The five grounds
+## The six grounds
 
 Each one is a piece of a mission from the [GrandTour dataset](https://huggingface.co/datasets/leggedrobotics/grand_tour_dataset), recorded by an ANYmal robot carrying three LiDARs.
 
@@ -33,6 +33,7 @@ Each one is a piece of a mission from the [GrandTour dataset](https://huggingfac
 | Leaf-covered path | `loi-la-rung` | 10° | 7.3 m |
 | Rocky forest path | `loi-da` | 13.5° | 9.5 m |
 | Forest slope | `doc-rung` | 17.9° | 10.1 m |
+| Forest timber yard | `bai-go-rung` | 4.6° | 18.1 m |
 
 Heights are LiDAR measurements in 5 cm cells. A cell without a LiDAR point is joined from its neighbours, up to 0.65 m away. Wider gaps stay open. The Source panel on the page lists, for each ground, how much was measured.
 
@@ -42,13 +43,13 @@ Friction and softness were not measured. Friction is 0.8 everywhere, and the gro
 
 Five come with the page. The numbers say how many of four runs reach the end of the ANYmal's path. The four runs start a few centimetres and degrees apart, and each has 90 simulated seconds.
 
-| Robot | Hillside road | Construction site | Leaf-covered path | Rocky forest path | Forest slope |
-|---|---|---|---|---|---|
-| Unitree Go2, four legs, our sample gait | 4 | 4 | 4 | 2 | 2 |
-| Unitree G1, humanoid, a trained policy from [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground) | 3 | 0 | 0 | 0 | 0 |
-| Booster T1, humanoid, a trained policy from MuJoCo Playground | 4 | 0 | 0 | 0 | 0 |
-| Clearpath Husky A200, four wheels, our sample driver | 4 | 1 | 4 | 4 | 0 |
-| Clearpath Jackal J100, four wheels, our sample driver | 4 | 0 | 3 | 0 | 0 |
+| Robot | Hillside road | Construction site | Leaf-covered path | Rocky forest path | Forest slope | Forest timber yard |
+|---|---|---|---|---|---|---|
+| Unitree Go2, four legs, our sample gait | 4 | 4 | 4 | 2 | 2 | 4 |
+| Unitree G1, humanoid, a trained policy from [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground) | 3 | 0 | 0 | 0 | 0 | 0 |
+| Booster T1, humanoid, a trained policy from MuJoCo Playground | 4 | 0 | 0 | 0 | 0 | 4 |
+| Clearpath Husky A200, four wheels, our sample driver | 4 | 1 | 4 | 4 | 0 | 3 |
+| Clearpath Jackal J100, four wheels, our sample driver | 4 | 0 | 3 | 0 | 0 | 4 |
 
 Repeat it with `STARTS=4 node test/robots.mjs`. The humanoids fall, and the vehicles get stuck with the belly on a bump or a wheel in the air.
 
@@ -89,7 +90,7 @@ Drop the network and its settings file onto the page. Joint order, scales, histo
 | rl_sar | `.pt`, `config.yaml`, `base.yaml` | 13 of 13 |
 | MuJoCo Playground | `.onnx` alone | 2 of 2 |
 
-"Walks" means 16 seconds on a flat floor without a fall, and at least half of the 0.5 m/s we asked for. Nothing was typed in by hand. The robots were URDF files published by their makers or by these projects: A1, Go1, Go2, Go2W, B2, B2W, G1, H1, H1_2, ANYmal B, C and D, Lite3, D1, L4W4, TITA, GR1T1, GR1T2 and Berkeley Humanoid. Walking on a flat floor does not mean that a policy gets across the five grounds.
+"Walks" means 16 seconds on a flat floor without a fall, and at least half of the 0.5 m/s we asked for. Nothing was typed in by hand. The robots were URDF files published by their makers or by these projects: A1, Go1, Go2, Go2W, B2, B2W, G1, H1, H1_2, ANYmal B, C and D, Lite3, D1, L4W4, TITA, GR1T1, GR1T2 and Berkeley Humanoid. Walking on a flat floor does not mean that a policy gets across the six grounds.
 
 The ten that do not walk: eight flat-floor networks of ANYmal, A1, Go1 and Go2 stand but do not go forward when they are told to walk after standing still. The two Cassie networks do not fit the URDF we found, which names its joints differently. We do not know yet whether the first eight behave the same in Isaac Lab.
 
@@ -180,7 +181,7 @@ Not checked by an independent tool yet:
 
 | Folder | Contents |
 |---|---|
-| `site/` | The page, the five grounds, the five robots |
+| `site/` | The page, the six grounds, the five robots |
 | `server/` | MCP and downloads, for Node and for Cloudflare Workers |
 | `kit/` | The Python environment that goes into each download |
 | `test/`, `tools/` | Checks, and the scripts that converted the robot models |
@@ -247,7 +248,7 @@ This repository uses a two-tier open-source licence for `real2dsim` code and pre
 
 - **Core engine, simulation, policy readers, Python kit, and server:** [Mozilla Public License 2.0 (MPL-2.0)](LICENSE) (file-level copyleft: modifications to MPL-2.0 files must be shared under MPL-2.0).
 - **Web interface, utilities, build scripts, and tests:** [Apache License 2.0 (Apache-2.0)](LICENSE-APACHE).
-- **The five grounds (`site/data/`):** [CC BY-SA 4.0](LICENSE-GROUNDS), following the GrandTour project page. Give credit, state changes, and share adaptations under CC BY-SA 4.0.
+- **The six grounds (`site/data/`):** [CC BY-SA 4.0](LICENSE-GROUNDS), following the GrandTour project page. Give credit, state changes, and share adaptations under CC BY-SA 4.0.
 - **Third-party code, models, and reference data:** `site/lib/known.js` (`BSD-3-Clause`, Isaac Lab), MuJoCo (`Apache-2.0`), three.js (`MIT`), robot models and policies (`BSD-3-Clause`, `Apache-2.0`, `MIT`), and scene assets (`MIT`, `CC BY 4.0`) strictly retain their own original licences as listed in [LICENSES.md](LICENSES.md).
 
 real2Dsim is an independent project. ETH Zurich, ANYbotics, Unitree, Booster Robotics, Clearpath Robotics and Google DeepMind do not endorse it.

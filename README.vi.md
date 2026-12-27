@@ -22,7 +22,7 @@ node server/dev.mjs
 
 Mở http://localhost:8120. Không có bước build, không phải tải gì từ npm.
 
-## Năm sân tập
+## Sáu sân tập
 
 Mỗi sân là một đoạn cắt từ bộ dữ liệu [GrandTour](https://huggingface.co/datasets/leggedrobotics/grand_tour_dataset), do robot ANYmal mang ba LiDAR đi đo.
 
@@ -33,6 +33,7 @@ Mỗi sân là một đoạn cắt từ bộ dữ liệu [GrandTour](https://hug
 | `loi-la-rung` | Lối lá rụng | 10° | 7,3 m |
 | `loi-da` | Lối đá trong rừng thông | 13,5° | 9,5 m |
 | `doc-rung` | Dốc rừng | 17,9° | 10,1 m |
+| `bai-go-rung` | Lối bãi gỗ ven rừng | 4,6° | 18,1 m |
 
 Độ cao mặt đất là số đo LiDAR, ô 5 cm. Ô nào không có điểm thì nối từ ô sát bên, xa nhất 0,65 m, xa hơn nữa thì để trống. Bảng Nguồn trên trang ghi rõ từng sân đo được bao nhiêu phần.
 
@@ -42,13 +43,13 @@ Ma sát và độ lún chưa đo. Ma sát đang để 0,8 cho mọi chỗ, mặt
 
 Trang có sẵn năm robot. Mỗi số là số lần đi hết lối của ANYmal trong bốn lần chạy. Bốn lần xuất phát lệch nhau vài cm và vài độ, mỗi lần có 90 giây mô phỏng.
 
-| Robot | Đường nhựa | Bãi công trường | Lối lá rụng | Lối đá | Dốc rừng |
-|---|---|---|---|---|---|
-| Unitree Go2, bốn chân, dáng đi mẫu của trang | 4 | 4 | 4 | 2 | 2 |
-| Unitree G1, hình người, policy đã huấn luyện của [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground) | 3 | 0 | 0 | 0 | 0 |
-| Booster T1, hình người, policy đã huấn luyện của MuJoCo Playground | 4 | 0 | 0 | 0 | 0 |
-| Clearpath Husky A200, bốn bánh, bộ lái mẫu của trang | 4 | 1 | 4 | 4 | 0 |
-| Clearpath Jackal J100, bốn bánh, bộ lái mẫu của trang | 4 | 0 | 3 | 0 | 0 |
+| Robot | Đường nhựa | Bãi công trường | Lối lá rụng | Lối đá | Dốc rừng | Lối bãi gỗ |
+|---|---|---|---|---|---|---|
+| Unitree Go2, bốn chân, dáng đi mẫu của trang | 4 | 4 | 4 | 2 | 2 | 4 |
+| Unitree G1, hình người, policy đã huấn luyện của [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground) | 3 | 0 | 0 | 0 | 0 | 0 |
+| Booster T1, hình người, policy đã huấn luyện của MuJoCo Playground | 4 | 0 | 0 | 0 | 0 | 4 |
+| Clearpath Husky A200, bốn bánh, bộ lái mẫu của trang | 4 | 1 | 4 | 4 | 0 | 3 |
+| Clearpath Jackal J100, bốn bánh, bộ lái mẫu của trang | 4 | 0 | 3 | 0 | 0 | 4 |
 
 Chạy lại bằng `STARTS=4 node test/robots.mjs`. Robot hình người thì ngã, còn xe thì kẹt do cấn gầm hoặc có bánh hổng khỏi đất.
 
@@ -89,7 +90,7 @@ Thả file mạng và file cấu hình lúc huấn luyện vào trang. Thứ t�
 | rl_sar | `.pt`, `config.yaml`, `base.yaml` | 13 trên 13 |
 | MuJoCo Playground | chỉ `.onnx` | 2 trên 2 |
 
-"Đi được" nghĩa là 16 giây trên sàn phẳng không ngã, và đạt ít nhất một nửa tốc độ yêu cầu 0,5 m/s. Không nhập tay số nào. Robot là file URDF do hãng hoặc các dự án này công bố: A1, Go1, Go2, Go2W, B2, B2W, G1, H1, H1_2, ANYmal B, C, D, Lite3, D1, L4W4, TITA, GR1T1, GR1T2 và Berkeley Humanoid. Đi được trên sàn phẳng chưa có nghĩa là qua được năm sân thật.
+"Đi được" nghĩa là 16 giây trên sàn phẳng không ngã, và đạt ít nhất một nửa tốc độ yêu cầu 0,5 m/s. Không nhập tay số nào. Robot là file URDF do hãng hoặc các dự án này công bố: A1, Go1, Go2, Go2W, B2, B2W, G1, H1, H1_2, ANYmal B, C, D, Lite3, D1, L4W4, TITA, GR1T1, GR1T2 và Berkeley Humanoid. Đi được trên sàn phẳng chưa có nghĩa là qua được sáu sân thật.
 
 Mười policy chưa đi được: tám mạng của ANYmal, A1, Go1, Go2 đứng vững nhưng không tiến lên khi nhận lệnh đi sau lúc đứng yên. Hai mạng Cassie không khớp với file URDF chúng tôi tìm được, vì tên khớp khác nhau. Chưa rõ tám mạng đầu có như vậy trong Isaac Lab hay không.
 
@@ -180,7 +181,7 @@ Chưa có công cụ độc lập nào kiểm những điểm sau:
 
 | Thư mục | Có gì |
 |---|---|
-| `site/` | Trang web, năm sân tập, năm robot |
+| `site/` | Trang web, sáu sân tập, năm robot |
 | `server/` | Cổng MCP và phần tải về, chạy bằng Node hoặc Cloudflare Workers |
 | `kit/` | Môi trường Python nằm trong mỗi gói tải về |
 | `test/`, `tools/` | Bài kiểm tra, các đoạn mã chuyển đổi robot |
@@ -247,7 +248,7 @@ Kho này phát hành mã nguồn `real2dsim` theo mô hình mã nguồn mở 2 t
 
 - **Phần lõi kỹ thuật, mô phỏng, trình đọc policy, bộ Python và máy chủ:** [Mozilla Public License 2.0 (MPL-2.0)](LICENSE) (copyleft ở mức tệp: nếu sửa các tệp này thì phải chia sẻ lại phần sửa theo MPL-2.0).
 - **Giao diện web, tiện ích, script build và bộ kiểm thử:** [Apache License 2.0 (Apache-2.0)](LICENSE-APACHE).
-- **Năm sân tập (`site/data/`):** [CC BY-SA 4.0](LICENSE-GROUNDS), theo trang dự án GrandTour. Cần ghi nguồn, nêu rõ thay đổi và giữ nguyên giấy phép CC BY-SA 4.0 khi chia sẻ bản chỉnh sửa.
+- **Sáu sân tập (`site/data/`):** [CC BY-SA 4.0](LICENSE-GROUNDS), theo trang dự án GrandTour. Cần ghi nguồn, nêu rõ thay đổi và giữ nguyên giấy phép CC BY-SA 4.0 khi chia sẻ bản chỉnh sửa.
 - **Tài sản, thư viện và tham số bên thứ ba:** `site/lib/known.js` (`BSD-3-Clause`, Isaac Lab), MuJoCo (`Apache-2.0`), three.js (`MIT`), các mô hình robot/policy (`BSD-3-Clause`, `Apache-2.0`, `MIT`) và mẫu cảnh (`MIT`, `CC BY 4.0`) giữ nguyên giấy phép gốc như nêu trong [LICENSES.md](LICENSES.md).
 
 real2Dsim là dự án độc lập. ETH Zurich, ANYbotics, Unitree, Booster Robotics, Clearpath Robotics và Google DeepMind không bảo trợ.
