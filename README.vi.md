@@ -4,7 +4,7 @@
 
 Lái robot có chân hoặc có bánh xe trên mặt đất đo từ nơi có thật, ngay trong trình duyệt. Vật lý là MuJoCo, chạy trên máy của bạn. Không cài gì, không cần tài khoản, không quảng cáo.
 
-[Xem phim 47 giây](site/media/real2dsim_vi.mp4) · [English](README.md)
+[Chạy trực tiếp tại real2dsim.com](https://real2dsim.com) · [Xem phim 47 giây](site/media/real2dsim_vi.mp4) · [English](README.md)
 
 Trang, gói tải về và cổng MCP có tiếng Việt và tiếng Anh. Trang theo ngôn ngữ của trình duyệt, đổi bằng nút trên thanh đầu. Cổng MCP trả lời tiếng Việt ở `/mcp?lang=vi`.
 
@@ -231,8 +231,13 @@ Trang web có thêm một bước không nằm trong kho này. Nhập map xong, 
 
 Rất hoan nghênh các Pull Request nhỏ, rõ trọng tâm — ví dụ thêm cấu hình robot mới, bổ sung trình đọc cấu hình/checkpoint cho một framework policy (`site/lib/settings.js`, `site/lib/torch.js`, `site/lib/onnx.js`), sửa lỗi hoặc bổ sung kiểm thử.
 
-- Hãy chạy các bài kiểm thử liên quan (như `node test/words.mjs` khi sửa chữ song ngữ, `node test/robots.mjs` hoặc `node test/policies.mjs` khi phù hợp) trước khi gửi PR.
+- Hãy chạy các bài kiểm thử liên quan (như `node test/words.mjs` khi sửa chữ song ngữ, `node test/server.mjs` / `node test/security_ip.mjs` khi sửa máy chủ, và `node test/robots.mjs` / `node test/policies.mjs` khi phù hợp) trước khi gửi PR.
 - Tuân thủ đúng phân vùng giấy phép trong [LICENSES.md](LICENSES.md): sửa đổi ở các tệp lõi áp dụng **MPL-2.0**, sửa đổi ở giao diện/tiện ích/build/test áp dụng **Apache-2.0**, và giữ nguyên giấy phép gốc của toàn bộ tài sản bên thứ ba cùng `site/lib/known.js`.
+- Nếu phát hiện vấn đề bảo mật hoặc quyền riêng tư, xem hướng dẫn báo cáo kín tại [SECURITY.md](SECURITY.md).
+
+## Ủng hộ dự án
+
+`real2dsim.com` không có tài khoản, không quảng cáo, và phần lõi mô phỏng mở theo MPL-2.0 / Apache-2.0. Nếu trang web hoặc bộ Python giúp ích cho lớp học, phòng thí nghiệm hay nhóm phát triển của bạn, bạn có thể ủng hộ chi phí hạ tầng, bộ chuẩn mở và kiểm chứng phần cứng thật qua [GitHub Sponsors](https://github.com/sponsors/Jokejoker-designer).
 
 ## Giấy phép
 

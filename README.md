@@ -4,7 +4,7 @@
 
 Drive a walking or wheeled robot over ground that was measured in the real world, in your browser. Physics is MuJoCo running on your own computer. There is nothing to install, no account and no advertising.
 
-[Watch the 47 second film](site/media/real2dsim_en.mp4) · [Tiếng Việt](README.vi.md)
+[Try it live at real2dsim.com](https://real2dsim.com) · [Watch the 47 second film](site/media/real2dsim_en.mp4) · [Tiếng Việt](README.vi.md)
 
 The page, the downloads and the MCP server speak English and Vietnamese. The page follows your browser, and a button in the top bar switches it.
 
@@ -231,8 +231,13 @@ The site adds a step that is not in this repository. It opens after an import an
 
 Small, focused pull requests are welcome — for example, adding a new robot configuration, extending a policy framework reader (`site/lib/settings.js`, `site/lib/torch.js`, `site/lib/onnx.js`), or adding tests.
 
-- Run the relevant test scripts (such as `node test/words.mjs` for any bilingual text edits, and `node test/robots.mjs` / `node test/policies.mjs` where applicable) before opening a PR.
+- Run the relevant test scripts (such as `node test/words.mjs` for any bilingual text edits, `node test/server.mjs` / `node test/security_ip.mjs` for server changes, and `node test/robots.mjs` / `node test/policies.mjs` where applicable) before opening a PR.
 - Respect the per-file licence boundaries documented in [LICENSES.md](LICENSES.md): contributions to core files (`site/lib/*` excluding `lang.js`/`known.js`, `kit/*`, `server/app.mjs`, `server/worker.mjs`, `server/join.mjs`, `tools/surface_map.py`, `tools/weather_table.*`) are licensed under **MPL-2.0**; contributions to UI, utilities, build scripts, and tests are licensed under **Apache-2.0**; third-party assets and `site/lib/known.js` must keep their original upstream licences untouched.
+- To report a security or privacy issue privately, see [SECURITY.md](SECURITY.md).
+
+## Support
+
+`real2dsim.com` runs without accounts or advertising, and the core simulator is open source under MPL-2.0 / Apache-2.0. If the simulator or its Python kit saves time for your lab, course, or team, you can support ongoing hosting, open benchmarks, and hardware validation through [GitHub Sponsors](https://github.com/sponsors/Jokejoker-designer).
 
 ## Licences
 

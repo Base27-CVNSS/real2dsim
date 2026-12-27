@@ -33,6 +33,7 @@ Permissive open-source licence allowing reuse, modification, and redistribution 
 | Local development server | `server/dev.mjs` | Local HTTP runner for development and testing. |
 | Build & robot conversion scripts | `tools/build_go2.py`, `tools/build_robots.py`, `tools/build_site.mjs`, `tools/check_dist_ip.mjs`, `tools/deploy_safe.ps1`, `tools/add_map.mjs` | First-party conversion and static packaging scripts. |
 | First-party test suite | `test/*.mjs`, `test/*.py` (all 47 test scripts directly under `test/`) | Excludes the third-party robot fixture in `test/robots/spotmicro/` (MIT). |
+| Repository CI & governance | `.github/workflows/test.yml`, `.github/FUNDING.yml`, `SECURITY.md` | Automated verification workflow, sponsorship config, and vulnerability reporting policy. |
 
 ---
 

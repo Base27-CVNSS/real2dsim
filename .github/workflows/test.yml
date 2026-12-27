@@ -1,0 +1,65 @@
+# Copyright (c) 2026 Phan Tran Anh Quan (Jokejoker-designer)
+# SPDX-License-Identifier: Apache-2.0
+
+name: Verify
+
+on:
+  push:
+    branches: [main, web-clean]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check JS/MJS syntax and JSON validity
+        run: |
+          for f in server/*.mjs tools/*.mjs site/*.js site/lib/*.js; do
+            node --check "$f"
+          done
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const files = [
+              "package.json",
+              "kit/weather_table.json",
+              "tools/weather_table.json",
+              "site/robots/robots.json",
+              "site/data/grounds.json",
+              ...fs.readdirSync("site/schema").filter(f => f.endsWith(".json")).map(f => "site/schema/" + f)
+            ];
+            for (const f of files) JSON.parse(fs.readFileSync(f, "utf8"));
+            console.log("ok  ", files.length, "JSON files parsed cleanly");
+          '
+
+      - name: Bilingual text completeness
+        run: node test/words.mjs
+
+      - name: Security & IP boundary checks
+        run: node test/security_ip.mjs
+
+      - name: Cloudflare Worker, MCP & sealed link checks
+        run: node test/server.mjs
+
+      - name: Placed object & ready-ground raycast checks
+        run: node test/objects.mjs
+
+      - name: Unified map loader checks
+        run: node test/maps.mjs
+
+      - name: Simulated sensor datasheet checks
+        run: node test/sensors.mjs
+
+      - name: Build static bundle & verify dist boundary
+        run: |
+          node tools/build_site.mjs
+          node tools/check_dist_ip.mjs
