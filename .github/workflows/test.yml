@@ -53,6 +53,9 @@ jobs:
       - name: Placed object & ready-ground raycast checks
         run: node test/objects.mjs
 
+      - name: Synthetic rock obstacles checks
+        run: node test/obstacles.mjs
+
       - name: Unified map loader checks
         run: node test/maps.mjs
 

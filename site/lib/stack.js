@@ -11,7 +11,7 @@
 //   others  the joints it leaves:    one angle per joint, rad
 //   motors  target -> torque:        delay, torque limit and stiffness, compared with what the robot or the policy asks for
 // What passes from one layer to the next is checked here, and the last minute of it is kept (class Log).
-import { T } from './lang.js'; import { height } from './ground.js'; import { cover } from './cover.js';
+import { T } from './lang.js'; import { height, surfaceHeight } from './ground.js'; import { cover } from './cover.js';
 export const FORMAT = 'real2dsim-stack/1', GUIDE_HZ = 10, FAST = 5, PLAIN = { delay: 0, torque: 1, stiffness: 1 };
 const clip = (v, a, b) => Math.min(b, Math.max(a, v)), no = (layer, vi, en) => { throw Object.assign(new Error(T(vi, en)), { layer }); };
 /** The names of the layers, for people. */
@@ -21,7 +21,7 @@ function make(code, name, layer) { let f; try { f = new Function(`${code}\n;retu
 const call = (f, o, layer) => { try { return f(o); } catch (e) { no(layer, `Code báo lỗi: ${e.message}`, `The code reports: ${e.message}`); } };
 
 /** Height of whatever a foot would stand on at one place: the ground, or a solid block on it. */
-export function top(g, x, y) { let h = height(g, x, y); for (const b of g.boxes) { const c = Math.cos(b[6] || 0), s = Math.sin(b[6] || 0), u = x - b[0], v = y - b[1]; if (Math.abs(u * c + v * s) <= b[2] && Math.abs(v * c - u * s) <= b[3] && b[5] > h) h = b[5]; } return h; }
+export function top(g, x, y) { let h = surfaceHeight(g, x, y); for (const b of g.boxes) { const c = Math.cos(b[6] || 0), s = Math.sin(b[6] || 0), u = x - b[0], v = y - b[1]; if (Math.abs(u * c + v * s) <= b[2] && Math.abs(v * c - u * s) <= b[3] && b[5] > h) h = b[5]; } return h; }
 /** What a guide is given. All of it is the true state of the simulation; a real robot would have to measure it. */
 export function view(sim, sense = null) {
   const s = sim.state, { p, R } = s, yaw = Math.atan2(R[3], R[0]), c = Math.cos(yaw), n = Math.sin(yaw), z0 = height(sim.g, p[0], p[1]), W = sim.g.walk, end = sim.cum.at(-1), at = u => { let i = sim.cum.findIndex(q => q >= u); if (i < 1) i = u <= 0 ? 1 : W.length - 1; const f = (u - sim.cum[i - 1]) / Math.max(1e-6, sim.cum[i] - sim.cum[i - 1]); return [W[i - 1][1] + f * (W[i][1] - W[i - 1][1]), W[i - 1][2] + f * (W[i][2] - W[i - 1][2])]; }, a = at(Math.min(end, sim.s + Math.max(.45, sim.an.reach))), b = at(sim.s), t = Math.atan2(a[1] - p[1], a[0] - p[0]) - yaw;

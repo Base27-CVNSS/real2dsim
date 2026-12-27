@@ -135,9 +135,12 @@ class Policy:
         yaw = np.arctan2(R[1, 0], R[0, 0])
         a, b = np.cos(yaw), np.sin(yaw)
         at = [(u, v) for u in t["x"] for v in t["y"]] if t.get("y_first") else [(u, v) for v in t["y"] for u in t["x"]]
-        return [z - self.env.height(x + u * a - v * b, y + u * b + v * a) - t.get("offset", 0.5) for u, v in at]
+        hfn = getattr(self.env, "surface_height", self.env.height)
+        return [z - hfn(x + u * a - v * b, y + u * b + v * a) - t.get("offset", 0.5) for u, v in at]
 
-    def _base_height(self, c, t): return [c["p"][2] - self.env.height(c["p"][0], c["p"][1])]
+    def _base_height(self, c, t):
+        hfn = getattr(self.env, "surface_height", self.env.height)
+        return [c["p"][2] - hfn(c["p"][0], c["p"][1])]
     def _quat(self, c, t): return c["quat"][[1, 2, 3, 0]] if t.get("xyzw") else c["quat"]
     def _rpy(self, c, t): return [*self._roll_pitch(c, t), np.arctan2(c["R"][1, 0], c["R"][0, 0])]
     def _roll_pitch(self, c, t): return [np.arctan2(c["R"][2, 1], c["R"][2, 2]), np.arcsin(np.clip(-c["R"][2, 0], -1, 1))]

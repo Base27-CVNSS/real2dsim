@@ -13,6 +13,7 @@
   python real2dsim_env.py --policy my.onnx --settings policy.json   a policy trained elsewhere, see real2dsim_policy.py
   python real2dsim_env.py --soil medium   ground that gives way (firm or medium, off by default)
   python real2dsim_env.py --weather storm mild to extreme, see real2dsim_weather.py
+  python real2dsim_env.py --obstacles rockfall  synthetic cobbles or rockfall debris, see real2dsim_obstacles.py
   python real2dsim_env.py --sensor vl53   a simulated sensor on the robot (ten of them, see real2dsim_sensors.py)
 
 Another robot: in the Robot panel of the web page press "Save files for MuJoCo", then put the files in this folder. Legs, wheels, your own or one of the ready ones.
@@ -25,7 +26,8 @@ reset() sets the robot down as the web page does: tilted along the slope, feet u
 zeros is the standing pose for level ground: on a steep slope the robot falls over with it.
 Env(sensor="mid360") puts a simulated sensor on the robot, env.sense is its last reading. obs() stays the same with and without one.
 Env(weather="storm") rains, freezes and blows: grip, puddles, soft ground and wind, see real2dsim_weather.py. env.now is what the robot meets at the moment.
-Env(weather="random:0.7") draws new weather at every reset(), 0 = mild, 1 = extreme. The simulated sensors feel the weather as well."""
+Env(weather="random:0.7") draws new weather at every reset(), 0 = mild, 1 = extreme. The simulated sensors feel the weather as well.
+Env(obstacles="rockfall") scatters synthetic convex rocks along the path (collides in MuJoCo, seen by sensors & height_scan); "random" or {"preset": "rockfall", "seed": 42, "density": 0.7, "scale": 1.2} also works."""
 import argparse, json, os, time
 from pathlib import Path
 
@@ -216,21 +218,28 @@ class Env:
     ACTION_SCALE = 0.25  # target angle = standing angle + 0.25 * action
     WHEEL_SCALE = 5.0    # target speed of a wheel = 5 * action, rad/s
 
-    def __init__(self, folder=HERE, friction=None, seed=0, soil=None, sensor=None, weather=None, surface=None):
+    def __init__(self, folder=HERE, friction=None, seed=0, soil=None, sensor=None, weather=None, surface=None, obstacles=None):
         self.folder = folder = Path(folder)
         if weather is not None and (soil is not None or friction is not None):
             raise ValueError("weather brings its own grip and its own soft ground: leave friction and soil out (weather has grip from 0 to 1)")
         self.rng, self.wet, self.level = np.random.default_rng(seed), None, None
+        self.obs_level, self.obstacles, self.obstacle_cfg = None, [], None
         self.brain, self.delay, self.k, self.late = None, 0.0, 0, []  # delay: seconds from the command to the motor
+        self._init_args = (friction, soil, surface)
         if weather is not None:
             from real2dsim_weather import level_of, random_weather
             self.level = level_of(weather)
             weather = weather if self.level is None else random_weather(self.level, self.rng)
-        self.build(friction, seed, soil, sensor, weather, surface)
+        if obstacles is not None:
+            from real2dsim_obstacles import level_of as obs_level_of, random_obstacles
+            self.obs_level = obs_level_of(obstacles)
+            obstacles = obstacles if self.obs_level is None else random_obstacles(self.obs_level, self.rng)
+        self.build(friction, seed, soil, sensor, weather, surface, obstacles)
 
-    def build(self, friction, seed, soil, sensor, weather, surface):
+    def build(self, friction, seed, soil, sensor, weather, surface, obstacles=None):
         folder, self.building = self.folder, True
         self.sensor = self.sense = self.weather = None
+        self.obstacles, self.obstacle_cfg = [], None
         self.robot = json.loads((folder / "robot.json").read_text(encoding="utf-8"))
         self.ground = json.loads((folder / "ground.json").read_text(encoding="utf-8"))
         scene = folder / "scene.xml"
@@ -248,6 +257,8 @@ class Env:
             scene.write_text((folder / "scene.xml").read_text(encoding="utf-8").replace('file="ground.hf"', 'file="ground_fine.hf"'), encoding="utf-8")
         elif weather is not None:
             scene = self.cover(weather, surface)
+        if obstacles is not None:
+            scene = self.place_rocks(scene, obstacles, friction)
         self.m = mujoco.MjModel.from_xml_path(str(scene))
         self.d = mujoco.MjData(self.m)
         self.trial = mujoco.MjData(self.m)  # to try poses on
@@ -320,6 +331,31 @@ class Env:
         (folder / "scene_weather.xml").write_text(text, encoding="utf-8")
         return folder / "scene_weather.xml"
 
+    def place_rocks(self, scene, obstacles, friction=None):
+        """Scatter synthetic convex rocks onto the measured ground and inject them into a scene XML copy."""
+        import re
+        from real2dsim_obstacles import normalize_obstacles, place_obstacles, inject_xml
+        folder, g = self.folder, self.ground
+        cfg = normalize_obstacles(obstacles)
+        self.obstacle_cfg = cfg
+        if cfg["preset"] == "none":
+            self.obstacles = []
+            return scene
+        raw = (folder / "ground.hf").read_bytes()
+        z = np.frombuffer(raw, "<f4", offset=8).reshape(g["ny"], g["nx"]).astype(float)
+        bits = folder / "ground_seen.bits"
+        seen = np.unpackbits(np.frombuffer(bits.read_bytes(), "u1"), bitorder="little")[:z.size].reshape(z.shape) if bits.exists() else np.ones(z.shape, dtype=np.uint8)
+        base_text = (folder / "scene.xml").read_text(encoding="utf-8")
+        num = lambda q: [float(v) for v in q.split()]
+        boxes = [[*p[:2], *h[:2], p[2] - h[2], p[2] + h[2], num(t)[2] if t else 0.0] for h, p, t in ((num(a), num(b), c) for a, b, c in re.findall(r'type="box" size="([^"]+)" pos="([^"]+)"(?: euler="([^"]+)")?', base_text))]
+        self.obstacles = place_obstacles(g, z, seen, cfg, boxes=boxes)
+        if not self.obstacles:
+            return scene
+        mu = 0.8 if friction is None else float(friction)
+        out = folder / "scene_obstacles.xml"
+        out.write_text(inject_xml(Path(scene).read_text(encoding="utf-8"), self.obstacles, mu=mu), encoding="utf-8")
+        return out
+
     def sinks(self):
         """Do the feet of this robot sink in with the weather now?"""
         return bool(self.wet.soft) and self.robot.get("kind", "quad") == "quad" and "feet" in self.robot
@@ -349,23 +385,44 @@ class Env:
         a, b, z = u - i, v - j, self.z
         return (z[j, i] * (1 - a) + z[j, i + 1] * a) * (1 - b) + (z[j + 1, i] * (1 - a) + z[j + 1, i + 1] * a) * b
 
-    def reset(self, x=None, y=None, yaw=None, random=False, weather=None):
+    def surface_height(self, x, y):
+        h = self.height(x, y)
+        if not self.obstacles:
+            return h
+        from real2dsim_obstacles import obstacle_height
+        return obstacle_height(self.obstacles, x, y, h)
+
+    def reset(self, x=None, y=None, yaw=None, random=False, weather=None, obstacles=None):
         """Set the robot down at the start of the real ANYmal's walk, or at a random place along it: tilted along the slope, feet under its weight.
-        weather: other weather from now on, for an Env that was made with one. With "random:0.7" every reset() draws a new one. Snow, frost and thaw change the shape of the ground: env.m and env.d are then new."""
+        weather: other weather from now on, for an Env that was made with one. With "random:0.7" every reset() draws a new one. Snow, frost and thaw change the shape of the ground: env.m and env.d are then new.
+        obstacles: new synthetic obstacle config, or automatically redrawn when Env was created with obstacles="random"."""
+        need_rebuild, next_weather, next_obs = False, None, self.obstacle_cfg
+        if (obstacles is not None or self.obs_level is not None) and not self.building:
+            from real2dsim_obstacles import level_of as obs_level_of, random_obstacles, normalize_obstacles
+            if obstacles is not None:
+                self.obs_level = obs_level_of(obstacles)
+            next_obs = random_obstacles(self.obs_level, self.rng) if self.obs_level is not None else normalize_obstacles(obstacles)
+            need_rebuild = True
         if (weather is not None or self.level is not None) and not self.building:
             from real2dsim_weather import level_of, pick, random_weather
             if weather is not None:
                 self.level = level_of(weather)
-            weather = weather if self.level is None else random_weather(self.level, self.rng)
+            next_weather = weather if self.level is None else random_weather(self.level, self.rng)
             if self.weather is None:
                 raise ValueError('make the Env with a weather first: Env(weather="clear")')
-            was, soft = self.wet.raise_, self.soil is not None
-            self.wet.set(pick(weather))
-            quad = self.robot.get("kind", "quad") == "quad" and "feet" in self.robot
-            if (self.wet.soft and quad) != soft or not np.array_equal(self.wet.raise_, was):
-                self.build(None, int(self.rng.integers(2**31)), None, self.sensor and self.sensor.id, weather, None)
-            else:
-                self.weather.set()
+            if not need_rebuild:
+                was, soft = self.wet.raise_, self.soil is not None
+                self.wet.set(pick(next_weather))
+                quad = self.robot.get("kind", "quad") == "quad" and "feet" in self.robot
+                if (self.wet.soft and quad) != soft or not np.array_equal(self.wet.raise_, was):
+                    need_rebuild = True
+                else:
+                    self.weather.set()
+        if need_rebuild and not self.building:
+            fr, sl, sf = self._init_args
+            cur_w = next_weather if next_weather is not None else (self.wet.w if self.weather else None)
+            self.build(fr, int(self.rng.integers(2**31)), sl, self.sensor and self.sensor.id, cur_w, sf, next_obs)
+            return self.obs()
         w = self.walk
         k = int(self.rng.integers(0, len(w) - 10)) if random else 0
         x, y = (w[k, 1] if x is None else x), (w[k, 2] if y is None else y)
@@ -381,10 +438,11 @@ class Env:
         c, s, b = np.cos(yaw), np.sin(yaw), self.robot.get("base")
         r, ry = (b[0], b[1] / 0.6) if b else (self.robot["leg"],) * 2
         at = lambda u, v: self.height(x + u * c - v * s, y + u * s + v * c)
+        ats = lambda u, v: self.surface_height(x + u * c - v * s, y + u * s + v * c)
         up, side = (at(r, 0) - at(-r, 0)) / (2 * r), (at(0, 0.6 * ry) - at(0, -0.6 * ry)) / (1.2 * ry)  # how steep, forwards and to the left
         if self.robot.get("kind") == "biped":
             up = side = 0.0  # a humanoid stands upright on a slope
-        hi = max(at(u * r, v * ry) - up * u * r - side * v * ry for u in np.arange(-6, 7) / 5 for v in np.arange(-4, 5) / 5)
+        hi = max(ats(u * r, v * ry) - up * u * r - side * v * ry for u in np.arange(-6, 7) / 5 for v in np.arange(-4, 5) / 5)
         turn = np.zeros(4)
         mujoco.mju_euler2Quat(turn, np.array([yaw, -np.arctan(up), np.arctan(side)]), "zyx")
         pose = self.under(turn)
@@ -457,7 +515,7 @@ class Env:
                 self.sense = self.sensor.due() or self.sense
         v, w, g = self.feel()
         x, y, z = self.d.qpos[:3]
-        done = bool(not np.isfinite(z) or g[2] > -0.5 or z - self.height(x, y) < (-0.1 if self.robot.get("kind") == "wheels" else 0.3 * self.robot["height"]))
+        done = bool(not np.isfinite(z) or g[2] > -0.5 or z - self.surface_height(x, y) < (-0.1 if self.robot.get("kind") == "wheels" else 0.3 * self.robot["height"]))
         r = np.exp(-np.sum((self.command[:2] - v[:2]) ** 2) / 0.25) + 0.5 * np.exp(-(self.command[2] - w[2]) ** 2 / 0.25)
         r -= 0.5 * np.sum(g[:2] ** 2) + 1e-4 * np.sum(self.d.actuator_force ** 2) / self.robot["mass"] + (2 if done else 0)
         return self.obs(), float(r), done
@@ -472,10 +530,11 @@ def main():
     p.add_argument("--soil", choices=list(Soil.LEVELS), help="let the feet sink in (a level you choose, not a measurement)")
     p.add_argument("--sensor", help="mid360 l2 xt32 vlp16 a1 d435i vl53 luna sr04 mpu")
     p.add_argument("--weather", help="a name from weather_table.json (clear to extreme), or random:0.7 (0 mild, 1 severe)")
+    p.add_argument("--obstacles", help="synthetic rock obstacles: cobbles, rockfall, random, or random:0.7 (off by default)")
     p.add_argument("--surface", help="what the whole ground is made of, when the package has no ground_surface.gz: gravel, grass, mud, asphalt ...")
     p.add_argument("--view", action="store_true")
     a = p.parse_args()
-    env = Env(soil=a.soil, sensor=a.sensor, weather=a.weather, surface=a.surface)
+    env = Env(soil=a.soil, sensor=a.sensor, weather=a.weather, surface=a.surface, obstacles=a.obstacles)
     print(env.ground["name"], "|", env.robot["robot"], "|", env.n, "joints |", OBS)
     act = lambda o: env.still
     if env.robot.get("kind") == "wheels" and a.speed is not None:

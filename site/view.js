@@ -15,7 +15,7 @@
 
 // Drawing: measured ground with map contour lines, the scenery points, the robot. Runs on the visitor's graphics card.
 import * as THREE from './vendor/three/three.module.min.js'; import { OrbitControls } from './vendor/three/OrbitControls.js';
-import { fk } from './lib/robot.js'; import { height, stateAt } from './lib/ground.js'; import { lone } from './lib/rays.js'; import { Props } from './props.js'; import { Air, wetGround } from './weather_view.js';
+import { fk } from './lib/robot.js'; import { height, stateAt } from './lib/ground.js'; import { lone } from './lib/rays.js'; import { SHAPES } from './lib/obstacles.js'; import { Props } from './props.js'; import { Air, wetGround } from './weather_view.js';
 
 const HAZE = 0xe6ebea, small = matchMedia('(max-width: 760px)').matches || navigator.maxTouchPoints > 1, V = THREE.Vector3;
 function smooth(g, r) { // heights averaged over (2r+1) cells, only over cells with ground, for clean contour lines
@@ -33,10 +33,10 @@ export class View {
 
   lights(sun, sky) { this.sun.intensity = sun; this.hemi.intensity = sky; }
   /** The weather as the physics thread reports it, null for none. */
-  weather(o) { const lift = (o?.white || 0) / 100, moved = lift !== this.lift; this.lift = lift; this.air.set(o); if (this.film) this.air.hide(true); if (moved && this.g) this.path(); if (this.marks) this.marks.material.color.set(lift ? 0x8b9db0 : 0x2e2218); }
+  weather(o) { const lift = (o?.white || 0) / 100, moved = lift !== this.lift; this.lift = lift; this.air.set(o); if (this.film) this.air.hide(true); if (moved && this.g) this.path(); if (this.marks) this.marks.material.color.set(lift ? 0x8b9db0 : 0x2e2218); if (this.obs) this.obs.traverse(m => { if (m.material) m.material.roughness = o?.wetPart > .1 ? .52 : .92; }); }
 
   setGround(g, img, files) {
-    this.weather(null); this.drop(this.ground, this.points, this.way, this.boxes, this.bare, this.marks); this.marks = this.way = this.bare = null; this.stateTex?.dispose(); this.g = g; const { nx, ny, cell } = g, step = small && (cell > .03 || nx * ny > 4e5) ? 2 : 1, W = Math.floor((nx - 1) / step) + 1, H = Math.floor((ny - 1) / step) + 1, P = new Float32Array(3 * W * H), UV = new Float32Array(2 * W * H), I = [];
+    this.weather(null); this.drop(this.ground, this.points, this.way, this.boxes, this.bare, this.marks, this.obs); this.marks = this.way = this.bare = this.obs = null; this.stateTex?.dispose(); this.g = g; const { nx, ny, cell } = g, step = small && (cell > .03 || nx * ny > 4e5) ? 2 : 1, W = Math.floor((nx - 1) / step) + 1, H = Math.floor((ny - 1) / step) + 1, P = new Float32Array(3 * W * H), UV = new Float32Array(2 * W * H), I = [];
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i, a = i * step, b = j * step; P[3 * k] = g.x0 + (a + .5) * cell; P[3 * k + 1] = g.y0 + (b + .5) * cell; P[3 * k + 2] = g.z[b * nx + a]; UV[2 * k] = (a + .5) / nx; UV[2 * k + 1] = (b + .5) / ny; }
     const known = (i, j) => g.state[j * step * nx + i * step] > 0; for (let j = 0; j + 1 < H; j++) for (let i = 0; i + 1 < W; i++) if (known(i, j) && known(i + 1, j) && known(i, j + 1) && known(i + 1, j + 1)) { const k = j * W + i; I.push(k, k + 1, k + W + 1, k, k + W + 1, k + W); }
     const G = new THREE.BufferGeometry(), zs = smooth(g, Math.round(.2 / cell)), Z = new Float32Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) Z[j * W + i] = zs[j * step * nx + i * step]; G.setAttribute('zs', new THREE.BufferAttribute(Z, 1)); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('uv', new THREE.BufferAttribute(UV, 2)); G.setIndex(new THREE.BufferAttribute(Uint32Array.from(I), 1)); G.computeVertexNormals(); this.grid = { step, W, H };
@@ -79,7 +79,29 @@ export class View {
     if (!this.eye) { this.eye = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, .04), new THREE.MeshBasicMaterial({ color: 0xf6c700 })), l = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0], 3)), new THREE.LineBasicMaterial({ color: 0xe0322f, fog: false })); this.eye.add(b, l); this.scene.add(this.eye); } const R = o.R, l = this.eye.children[1]; this.eye.matrixAutoUpdate = false; this.eye.matrix.set(R[0], R[1], R[2], o.p[0], R[3], R[4], R[5], o.p[1], R[6], R[7], R[8], o.p[2], 0, 0, 0, 1); this.eye.matrixWorldNeedsUpdate = true; l.visible = o.distance > 0; l.scale.x = o.distance || 1; l.updateMatrix();
   }
   trail(pts) { this.drop(this.track); this.track = null; if (pts.length > 2) this.scene.add(this.track = this.ribbon(pts, .035, 0xffc62b)); }
-  layers(o) { this.show = o; this.u.contour.value = o.contour === false ? 0 : 1; this.u.cells.value = o.cells ? 1 : 0; const models = o.scene !== false && o.props !== false; this.props.show(models); this.u.swap.value = models && this.swapped ? 1 : 0; if (this.points) this.points.visible = o.scene !== false; if (this.boxes) this.boxes.visible = !!o.blocks; if (this.bare) this.bare.visible = !o.blocks; if (o.only) { this.props.show(false); if (this.points) this.points.visible = false; } if (this.ground) this.ground.visible = !o.only; if (this.way) this.way.visible = !o.only; }
+  setObstacles(rocks) { // synthetic convex rocks, instanced per unit shape with per-facet geological vertex shading (WebGL 2, zero textures)
+    this.drop(this.obs); this.obs = null; if (!rocks?.length) return;
+    const grp = this.obs = new THREE.Group(), by = new Map(); for (const rk of rocks) (by.get(rk.shape) || by.set(rk.shape, []).get(rk.shape)).push(rk);
+    const X = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new V(), Sc = new V(), Col = new THREE.Color(), mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, metalness: .02 });
+    for (const [si, list] of by) {
+      const s = SHAPES[si], verts = s.v, faces = s.f, nt = faces.length / 3, pos = new Float32Array(9 * nt), col = new Float32Array(9 * nt);
+      for (let t = 0; t < nt; t++) {
+        const a = 3 * faces[3 * t], b = 3 * faces[3 * t + 1], c = 3 * faces[3 * t + 2];
+        const ax = verts[a], ay = verts[a + 1], az = verts[a + 2], bx = verts[b], by0 = verts[b + 1], bz = verts[b + 2], cx = verts[c], cy = verts[c + 1], cz = verts[c + 2];
+        const e1x = bx - ax, e1y = by0 - ay, e1z = bz - az, e2x = cx - ax, e2y = cy - ay, e2z = cz - az;
+        const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x, nl = Math.hypot(nx, ny, nz) || 1;
+        const up = Math.max(0, nz / nl), shade = .78 + .26 * up + .06 * Math.sin(t * 2.1 + si);
+        pos.set([ax, ay, az, bx, by0, bz, cx, cy, cz], 9 * t);
+        for (let k = 0; k < 3; k++) { const h = Math.min(1, [az, bz, cz][k] / s.h), f = shade * (.86 + .16 * h); col[9 * t + 3 * k] = f; col[9 * t + 3 * k + 1] = f * .99; col[9 * t + 3 * k + 2] = f * .96; }
+      }
+      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.setAttribute('color', new THREE.BufferAttribute(col, 3)); G.computeVertexNormals();
+      const M = new THREE.InstancedMesh(G, mat, list.length); M.castShadow = M.receiveShadow = true;
+      list.forEach((rk, idx) => { X.compose(P.set(rk.x, rk.y, rk.z), Q.set(rk.quat[1], rk.quat[2], rk.quat[3], rk.quat[0]), Sc.set(rk.sx, rk.sy, rk.sz)); M.setMatrixAt(idx, X); M.setColorAt(idx, Col.setRGB(rk.tone[0], rk.tone[1], rk.tone[2], THREE.SRGBColorSpace)); });
+      M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true; grp.add(M);
+    }
+    grp.visible = !this.film && !this.show?.only; this.scene.add(grp);
+  }
+  layers(o) { this.show = o; this.u.contour.value = o.contour === false ? 0 : 1; this.u.cells.value = o.cells ? 1 : 0; const models = o.scene !== false && o.props !== false; this.props.show(models); this.u.swap.value = models && this.swapped ? 1 : 0; if (this.points) this.points.visible = o.scene !== false; if (this.boxes) this.boxes.visible = !!o.blocks; if (this.bare) this.bare.visible = !o.blocks; if (o.only) { this.props.show(false); if (this.points) this.points.visible = false; } if (this.ground) this.ground.visible = !o.only; if (this.way) this.way.visible = !o.only; if (this.obs) this.obs.visible = !this.film && !o.only; }
 
   setRobot(rob, set) {
     this.ghost(null); this.drop(this.bot); this.bot = new THREE.Group(); this.rob = rob; this.size = set.leg; const X = new THREE.Matrix4();
@@ -108,7 +130,7 @@ export class View {
   }
   /** Look exactly as the camera of one film picture did: c = { row: [t, x, y, z, qx, qy, qz, qw], k: [fx, fy, cx, cy], w, h }. Gives back where that picture lies on the canvas. null = free camera again. */
   through(c) {
-    if (!c !== !this.film) this.air.hide(!!c); this.film = c; if (c) this.ghost(null); for (const o of [this.bot, this.way, this.track, this.seen, this.eye]) if (o) o.visible = !c; if (!c) { this.fresh = true; this.fit(); this.layers(this.show || {}); return null; }
+    if (!c !== !this.film) this.air.hide(!!c); this.film = c; if (c) this.ghost(null); for (const o of [this.bot, this.way, this.track, this.seen, this.eye, this.obs]) if (o) o.visible = !c; if (!c) { this.fresh = true; this.fit(); this.layers(this.show || {}); return null; }
     const b = this.r.domElement.parentElement, W = b.clientWidth, H = b.clientHeight, s = Math.min(W / c.w, H / c.h), x = (W - s * c.w) / 2, y = (H - s * c.h) / 2, [fx, fy, cx, cy] = c.k.map(v => v * s), n = .05, f = 120, r = c.row;
     this.cam.position.set(r[1], r[2], r[3]); this.cam.quaternion.set(r[4], r[5], r[6], r[7]).multiply(new THREE.Quaternion(1, 0, 0, 0)); // picture axes (y down, z forward) to drawing axes (y up, z back)
     this.cam.projectionMatrix.set(2 * fx / W, 0, 1 - 2 * (x + cx) / W, 0, 0, 2 * fy / H, 2 * (y + cy) / H - 1, 0, 0, 0, -(f + n) / (f - n), -2 * f * n / (f - n), 0, 0, -1, 0); this.cam.projectionMatrixInverse.copy(this.cam.projectionMatrix).invert(); this.cam.updateMatrixWorld(); return { x, y, w: s * c.w, h: s * c.h };

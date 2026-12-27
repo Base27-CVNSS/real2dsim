@@ -8,7 +8,7 @@
 // Why did the robot fall? The run is done again, each time with ONE thing taken out: the late motors, the water, the wind, the shape of the ground.
 // A part is called the cause only when the robot stops falling without it, counted over several runs that differ by a hair. A reading that looks bad is never enough:
 // feet also slip in runs that end well, and motors sit at their limit while a robot walks on. Those readings are given as readings.
-import { dress, PLAIN } from './stack.js'; import { cover } from './cover.js'; import { Sim } from './sim.js';
+import { dress, PLAIN } from './stack.js'; import { cover } from './cover.js'; import { Sim } from './sim.js'; import { flattenObstacles } from './obstacles.js';
 
 /** The rule. Tightened once, after it blamed a harmless delay in 1 of 20 hidden faults, and then tried on new ones (test/why.mjs). BACK: seconds before the fall where the runs part. ON: how long a robot must stay up after the moment it fell. FIRST runs that all fall clear a part at once. SURE: chance that such a difference is luck. MANY: runs of a first count, after which at most one may still fall. MOST: with as many again, WIDE times as different from each other, where at most one more may fall, while the run itself still falls. LONG: seconds a run may last to be done again. SHAKE: how far the runs differ, rad and rad/s per joint. */
 export const RULE = { BACK: 6, ON: 4, FIRST: 3, MANY: 6, MOST: 12, SURE: .001, WIDE: 3, SHAKE: [.01, .05], LONG: 180 }, FORMAT = 'real2dsim-why/1';
@@ -19,16 +19,16 @@ const dice = s => () => (s = Math.imul(s ^ s >>> 15, s | 1), s ^= s + Math.imul(
 
 /** What can be taken out, and what stands there instead. floor: an even floor. dry: hard, dry, usual grip. w: other weather. motors, others: other layers. sheet: the robot as it came, without the student's numbers. open: the policy sees everything again. pace: a share of the speed asked for. */
 export const SWAPS = {
-  delay: { motors: { delay: 0 } }, torque: { motors: { torque: 1 } }, stiffness: { motors: { stiffness: 1 } }, hidden: { open: true }, sheet: { sheet: true }, others: { others: true }, surface: { dry: true }, wind: { w: w => ({ ...w, wind: 0 }) }, shape: { floor: true },
-  all: { floor: true, dry: true, w: w => ({ ...w, wind: 0 }), motors: PLAIN, others: true, sheet: true, open: true },
+  delay: { motors: { delay: 0 } }, torque: { motors: { torque: 1 } }, stiffness: { motors: { stiffness: 1 } }, hidden: { open: true }, sheet: { sheet: true }, others: { others: true }, surface: { dry: true }, wind: { w: w => ({ ...w, wind: 0 }) }, obstacles: { noObs: true }, shape: { floor: true },
+  all: { floor: true, noObs: true, dry: true, w: w => ({ ...w, wind: 0 }), motors: PLAIN, others: true, sheet: true, open: true },
   water: { w: w => ({ ...w, rain: 0, minutes: 0, after: 0, now: null }) }, cold: { w: w => ({ ...w, temp: 15, snow: 0, frost: 0 }) }, loose: { w: w => ({ ...w, soft: 0 }) }, dust: { w: w => ({ ...w, dust: 0 }) },
   slow: { pace: .5 }, strong: { motors: { torque: 2 } }, best: { w: w => ({ ...w, grip: 1 }) }, // best: the highest grip anyone has published for this surface in this weather
 };
 const LAYER = ['delay', 'torque', 'stiffness'];
 /** Which parts differ from their clean state in a run, so that taking them out means something. */
-export function suspects({ tape, wet, soil, plainer }) {
+export function suspects({ tape, wet, soil, plainer, g }) {
   const all = [tape.layers, ...tape.events.filter(e => e.layers).map(e => e.layers)], W = tape.w ? [tape.w, ...tape.events.filter(e => e.w).map(e => e.w)] : [], out = LAYER.filter(k => all.some(l => l.motors[k] !== PLAIN[k])); if (all.some(l => l.hidden?.length)) out.push('hidden'); if (plainer) out.push('sheet'); if (all.some(l => l.others.kind === 'code')) out.push('others');
-  if (soil || (wet && tape.w)) out.push('surface'); if (W.some(w => w.wind > 0)) out.push('wind'); return [...out, 'shape'];
+  if (soil || (wet && tape.w)) out.push('surface'); if (W.some(w => w.wind > 0)) out.push('wind'); if (g?.obstacles?.length) out.push('obstacles'); return [...out, 'shape'];
 }
 /** Which parts of the weather made the surface what it is. */
 const parts = w => !w ? [] : [w.rain > 0 && 'water', (w.temp <= 0 || w.snow > 0) && 'cold', w.soft > 0 && 'loose', w.dust && 'dust'].filter(Boolean);
@@ -58,8 +58,8 @@ function resume(s, o, swap) { // the same moment again; the changed part is chan
   const w = s.weather; if (w && o.weather) { const { k, was, slid, ...wind } = copy(o.weather, own); Object.assign(w, { k, was, slid }); Object.assign(w.wind, wind); if (!(w.w.wind > 0)) s.d.xfrc_applied.fill(0); if (swap.w || swap.dry) w.feel(); }
 }
 
-/** An even floor of the size of a ground. over: the ground it stands for, whose obstacles still give shelter from the wind. */
-export const even = g => ({ ...g, z: new Float32Array(g.z.length), state: new Uint8Array(g.state.length).fill(1), boxes: [], over: g });
+/** An even floor of the size of a ground. over: the ground it stands for, whose obstacles still give shelter from the wind. clearObs: strip added synthetic rocks too (for SWAPS.all). */
+export const even = (g, clearObs = false) => ({ ...g, z: new Float32Array(g.z.length), state: new Uint8Array(g.state.length).fill(1), boxes: [], obstacles: clearObs ? [] : flattenObstacles(g.obstacles), over: g });
 
 /** Gives one robot a hair of difference: seed 1, 2, 3 … always the same one for the same number. From 7 to 12 the difference is three times as large. */
 export function nudge(s, seed) { const r = dice(seed * 7919 + 13), { qpos, qvel } = s.d, w = seed > RULE.MANY && seed <= RULE.MOST ? RULE.WIDE : 1; for (let j = 0; j < s.n; j++) { qpos[7 + j] += w * RULE.SHAKE[0] * 2 * (r() - .5); qvel[6 + j] += w * RULE.SHAKE[1] * 2 * (r() - .5); } }
@@ -83,18 +83,18 @@ class Record {
 /** The runs. c: { mj, g, rob, an, opt: options of the Sim, wet, soil, tape, mind(sim): puts the controller on, solid: true when the controller can be stored in the middle of a run, plainer: settings of the robot without the student's numbers or null, end: { k, qpos } of the fall }.
  *  Several benches in several threads can share the work: each does the jobs it is given, judge() below decides which. */
 export class Bench {
-  mj; g; rob; an; opt; wet; soil; tape; mind; solid; plainer; end; floor;
+  mj; g; rob; an; opt; wet; soil; tape; mind; solid; plainer; end; floor; flatClear;
   constructor(c) { Object.assign(this, c); this.sus = suspects(c); this.events = this.tape.events.filter(e => e.k < this.end.k); this.last = this.end.k + Math.round(RULE.ON / .002); this.first = this.other = this.shot = this.r0 = null; const k = this.end.k - Math.round(RULE.BACK / .002); this.mark = k > 250 && c.solid && !c.soil ? k : null; }
-  /** What stands in a scene without one part. moved: grip, air and motors change on the spot, another shape or give of the ground needs a robot set down anew. */
+  /** What stands in a scene without one part. moved: grip, air and motors change on the spot, another shape, obstacles or give of the ground needs a robot set down anew. */
   plan(id) {
-    const swap = /** @type {any} */ (SWAPS[id] || {}), { wet, soil, tape, an } = this, w = tape.w && (swap.w ? swap.w(tape.w) : tape.w), floor = swap.floor ? this.floor ||= even(this.g) : null, mine = tape.w ? wet.twin(w, { floor, dry: swap.dry }) : null, sheet = swap.sheet ? this.plainer : null, hard = q => !q || !(q.raised || (an.kind === 'quad' && q.soft));
-    return { swap, mine, floor, sheet, moved: !!(floor || sheet || (swap.dry && soil)) || (mine && (swap.w || swap.dry) && !(hard(mine) && hard(this.scene().wet)) && !(id === 'wind')) };
+    const swap = /** @type {any} */ (SWAPS[id] || {}), { wet, soil, tape, an } = this, w = tape.w && (swap.w ? swap.w(tape.w) : tape.w), floor = swap.floor ? (swap.noObs ? this.flatClear ||= even(this.g, true) : this.floor ||= even(this.g, false)) : null, ground = floor || (swap.noObs && this.g.obstacles?.length ? { ...this.g, obstacles: [] } : null), mine = tape.w ? wet.twin(w, { floor, dry: swap.dry }) : null, sheet = swap.sheet ? this.plainer : null, hard = q => !q || !(q.raised || (an.kind === 'quad' && q.soft));
+    return { swap, mine, floor, ground, sheet, moved: !!(ground || sheet || (swap.dry && soil)) || (mine && (swap.w || swap.dry) && !(hard(mine) && hard(this.scene().wet)) && !(id === 'wind')) };
   }
   scene(id) {
     if (id == null) return this.first ||= { s: this.make({}), wet: this.tape.w ? this.wet.twin(this.tape.w) : null }; if (this.other && this.other.id === id) return this.other; const p = this.plan(id); if (!p.moved) return { s: this.scene().s, wet: p.mine, same: true };
     this.other?.s.free(); this.other = null; return this.other = { id, s: this.make(p, this.scene().s), wet: p.mine };
   }
-  make(/** @type {any} */ { swap = {}, mine, floor, sheet }, like) { const wet = mine ?? (this.tape.w ? this.wet.twin(this.tape.w) : undefined); return new Sim(this.mj, floor || this.g, this.rob, { ...this.opt, an: this.an, setup: sheet || this.opt.setup, soil: swap.dry ? undefined : this.soil, wet, like: sheet ? undefined : like }); }
+  make(/** @type {any} */ { swap = {}, mine, ground, sheet }, like) { const wet = mine ?? (this.tape.w ? this.wet.twin(this.tape.w) : undefined); return new Sim(this.mj, ground || this.g, this.rob, { ...this.opt, an: this.an, setup: sheet || this.opt.setup, soil: swap.dry ? undefined : this.soil, wet, like: sheet ? undefined : like }); }
   /** One run. shake: 0 = exactly as it was, else the number of a small disturbance. from: null = from where the robot was set down, a stored moment, or { down } = stands anew at the place of that moment. */
   * run(id, shake, from, rec) {
     const { s, wet, same } = this.scene(id), swap = /** @type {any} */ (SWAPS[id] || {}), { tape, events } = this, W = w => swap.w ? swap.w(w) : w, L = l => ({ guide: l.guide, others: swap.others ? { kind: 'hold' } : l.others, motors: { ...l.motors, ...swap.motors }, hidden: swap.open ? [] : l.hidden }), slow = v => swap.pace ? v.map(q => q * swap.pace) : v, twin = w => this.wet.twin(W(w), { floor: swap.floor ? this.floor : null, dry: swap.dry }), steered = l => l.guide.kind !== 'path' && l.guide.kind !== 'code', down = from?.down, k0 = from ? (down || from).k : 0; let i = 0, now = tape.layers, w = tape.w, cmd = null, late = false;

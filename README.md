@@ -62,6 +62,7 @@ The two humanoid policies were trained by their authors on flat or slightly roug
 - Open the block diagram to see what your policy reads, what it gives back and what it lives on. When the robot falls, ask why. See "Why did it fall?".
 - Attach one of ten simulated sensors, from an HC-SR04 to a Hesai XT32. Fields of view, ray counts and noise follow the makers' data sheets. The numbers we had to guess are marked. On your own map they also see the objects placed on it, by the shape of each 3D model.
 - Turn on the weather, set by hand or drawn at random from mild to extreme: rain that soaks in and stands in the hollows, wind with gusts, snow, ice and fog. Grip, soft ground, the push on the robot and the sensors change with it. Nothing was measured on these grounds: of 105 grip values, 36 have a published measurement for that kind of surface, 7 were measured with tyres and 62 are estimates.
+- Scatter synthetic rock obstacles along the path (scattered cobbles or rockfall debris, off by default) by seed, density and scale for domain randomization and stress-testing. Rocks are strictly convex meshes seated into the local slope, colliding in MuJoCo, seen by simulated sensors and `height_scan`, and separable in "Why did it fall?".
 - Download a ground and train at home in Python with MuJoCo. The package gives a policy the same numbers as the page, and reads the `policy.json` that the page saves.
 - Bring a map of your own home or street, or a MuJoCo scene. See "Bring your own map".
 - Connect an AI assistant through MCP at `/mcp`. It has to show you the rules and use a credit line that you wrote.
@@ -70,6 +71,7 @@ The two humanoid policies were trained by their authors on flat or slightly roug
 pip install mujoco numpy
 python real2dsim_env.py --sensor xt32
 python real2dsim_env.py --weather storm
+python real2dsim_env.py --obstacles rockfall
 python real2dsim_env.py --policy my.onnx --settings policy.json --speed 0.5
 ```
 

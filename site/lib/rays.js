@@ -8,7 +8,7 @@
 // What a simulated sensor can see, and the rays that see it. Three things are looked at: the measured ground (the same two triangles per cell as MuJoCo),
 // the models standing in for trees and things (holes between leaves included), and the lidar points nobody replaced by a model. The robot itself blocks rays too.
 // The solid blocks of the physics are not looked at: they are rough boxes for the legs, not shapes. No dependencies: the page and the tests share this file.
-import { T } from './lang.js';
+import { T } from './lang.js'; import { obstacleMeshes } from './obstacles.js';
 export const NONE = 0, GROUND = 1, MODEL = 2, POINT = 3, ROBOT = 4, FAR = 1e9;
 
 /** Lidar points a model stands in for, at that place and that height: 1 = the model is there instead. Low growth under a crown stays. edge: how far round a model points are taken for the thing itself, in metres; an item may bring its own, below 0 = it was set down by hand and stands in for nothing. */
@@ -154,7 +154,7 @@ export const DISC = .75; // radius of the disc of a point that stops every ray, 
 export class World {
   constructor(g, dots = null, props = null, meshes = null, disc = DISC) {
     this.g = g; this.field = this.bare = new Field(g); const D = dots || drawn(g), n = D.n, at = i => [D.p[3 * i], D.p[3 * i + 1], D.p[3 * i + 2], D.cls ? (D.cls[i] & 7) === 1 : true], use = !!(props && meshes), hide = this.hide = use && n ? covered({ ...props, items: props.items.filter(o => meshes[o[0]]) }, n, at, EDGE(g)) : new Uint8Array(n);
-    this.things = new Things([...(use ? props.items.filter(o => meshes[o[0]]).map(o => ({ mesh: meshes[o[0]], A: placed(o), item: o })) : []), ...lone(g).map(b => ({ mesh: crate(2 * b[2], 2 * b[3], b[5] - b[4]), A: placed([0, b[0], b[1], b[4], (b[6] || 0) * 180 / Math.PI, 1, 1, 1]), block: b }))]); this.dots = [1, 0].map(q => { let m = 0; for (let i = 0; i < n; i++) if (!hide[i] && D.near[i] === q) m++; const P = new Float32Array(3 * m), A = D.a ? new Uint8Array(m) : null; m = 0; for (let i = 0; i < n; i++) if (!hide[i] && D.near[i] === q) { if (A) A[m / 3] = D.a[i]; P[m++] = D.p[3 * i]; P[m++] = D.p[3 * i + 1]; P[m++] = D.p[3 * i + 2]; } return new Dots(P, m / 3, D.v[1 - q], disc, A); }); this.robot = null; this.face = 1;
+    this.things = new Things([...(use ? props.items.filter(o => meshes[o[0]]).map(o => ({ mesh: meshes[o[0]], A: placed(o), item: o })) : []), ...lone(g).map(b => ({ mesh: crate(2 * b[2], 2 * b[3], b[5] - b[4]), A: placed([0, b[0], b[1], b[4], (b[6] || 0) * 180 / Math.PI, 1, 1, 1]), block: b })), ...obstacleMeshes(g.obstacles, Mesh)]); this.dots = [1, 0].map(q => { let m = 0; for (let i = 0; i < n; i++) if (!hide[i] && D.near[i] === q) m++; const P = new Float32Array(3 * m), A = D.a ? new Uint8Array(m) : null; m = 0; for (let i = 0; i < n; i++) if (!hide[i] && D.near[i] === q) { if (A) A[m / 3] = D.a[i]; P[m++] = D.p[3 * i]; P[m++] = D.p[3 * i + 1]; P[m++] = D.p[3 * i + 2]; } return new Dots(P, m / 3, D.v[1 - q], disc, A); }); this.robot = null; this.face = 1;
   }
   /** Snow or frozen puddles on top of the ground, in metres per cell, or null. */
   cover(raise) { const g = this.g; if (raise) { const z = Float32Array.from(g.z); for (let k = 0; k < z.length; k++) z[k] += raise[k]; this.field = new Field({ ...g, z }); } else this.field = this.bare; }

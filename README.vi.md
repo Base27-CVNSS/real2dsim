@@ -62,6 +62,7 @@ Hai policy hình người được tác giả huấn luyện trên sàn phẳng 
 - Mở sơ đồ khối để thấy policy đọc gì, trả ra gì và sống nhờ đâu. Robot ngã thì bấm hỏi vì sao. Xem mục "Vì sao ngã?".
 - Gắn một trong mười cảm biến giả, từ HC-SR04 đến Hesai XT32. Góc nhìn, số tia và độ nhiễu lấy theo tài liệu hãng, số nào phải đoán thì có ghi. Trên map của bạn, cảm biến còn thấy các vật đã đặt, đúng theo hình mẫu 3D.
 - Bật thời tiết, tự chỉnh hoặc bốc ngẫu nhiên từ ôn hòa tới khắc nghiệt: mưa ngấm xuống và đọng ở chỗ trũng, gió giật, tuyết, băng, sương mù. Độ bám, đất mềm, lực đẩy vào robot và cảm biến đổi theo. Không số nào đo tại các sân này: trong 105 số độ bám, 36 số có phép đo đã công bố cho loại bề mặt đó, 7 số đo bằng lốp xe, 62 số là ước lượng.
+- Rải thêm đá cản nhân tạo dọc lối đi (đá sỏi rải hoặc đá lở, mặc định tắt) theo mã seed, mật độ và kích cỡ để thử độ bền dáng đi và domain randomization. Từng khối đá là đa diện lồi bám sát độ dốc, cản vật lý trong MuJoCo, bị tia cảm biến và `height_scan` nhìn thấy, và tách riêng được trong “Vì sao ngã?”.
 - Tải sân về, huấn luyện bằng Python và MuJoCo trên máy mình. Policy nhận cùng những con số như trên trang, và bộ Python đọc được file `policy.json` trang lưu ra.
 - Mang map nhà bạn, ngõ nhà bạn hoặc một cảnh MuJoCo vào. Xem mục "Mang map của bạn vào".
 - Nối trợ lý AI qua MCP ở địa chỉ `/mcp`. Trợ lý phải cho bạn đọc luật và dùng dòng ghi nguồn do chính bạn viết.
@@ -70,6 +71,7 @@ Hai policy hình người được tác giả huấn luyện trên sàn phẳng 
 pip install mujoco numpy
 python real2dsim_env.py --sensor xt32
 python real2dsim_env.py --weather storm
+python real2dsim_env.py --obstacles rockfall
 python real2dsim_env.py --policy my.onnx --settings policy.json --speed 0.5
 ```
 
