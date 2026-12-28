@@ -62,6 +62,7 @@ The two humanoid policies were trained by their authors on flat or slightly roug
 - Put layers around the policy: a steering layer that gives the commands, a second script for the arms, motors that are weaker or later than in training. See "The four layers".
 - Open the block diagram to see what your policy reads, what it gives back and what it lives on. When the robot falls, ask why. See "Why did it fall?".
 - Attach one of ten simulated sensors, from an HC-SR04 to a Hesai XT32. Fields of view, ray counts and noise follow the makers' data sheets. The numbers we had to guess are marked. On your own map they also see the objects placed on it, by the shape of each 3D model.
+- **[Experimental / Untested]** Does your robot have four legs, three joints in each, and no sensors or policy yet? Open the sensor blocks: the page puts a simulated MPU-6050 on it, looks for numbers that suit it, and shows how often it stays up and keeps walking with and without the block. Pick your servo from the list or type the two numbers of its data sheet, because a servo that is too weak cannot carry the robot, and the page says so. Weigh your robot too: the weight in a URDF is often a guess, and you can type the real one here or in the Robot panel. If the block helps, take the Arduino code home: through a PCA9685 for an ESP32, ESP32-C3 or ESP8266, or straight from the pins of a plain ESP32. The code has never run on a real robot, and its servos stay off until you switch them on.
 - Turn on the weather, set by hand or drawn at random from mild to extreme: rain that soaks in and stands in the hollows, wind with gusts, snow, ice and fog. Grip, soft ground, the push on the robot and the sensors change with it. Nothing was measured on these grounds: of 105 grip values, 36 have a published measurement for that kind of surface, 7 were measured with tyres and 62 are estimates.
 - Scatter synthetic rock obstacles along the path (scattered cobbles or rockfall debris, off by default) by seed, density and scale for domain randomization and stress-testing. Rocks are strictly convex meshes seated into the local slope, colliding in MuJoCo, seen by simulated sensors and `height_scan`, and separable in "Why did it fall?".
 - Download a ground and train at home in Python with MuJoCo. The package gives a policy the same numbers as the page, and reads the `policy.json` that the page saves.
@@ -74,6 +75,7 @@ python real2dsim_env.py --sensor xt32
 python real2dsim_env.py --weather storm
 python real2dsim_env.py --obstacles rockfall
 python real2dsim_env.py --policy my.onnx --settings policy.json --speed 0.5
+python real2dsim_env.py --policy my.onnx --settings policy.json --noise 1
 ```
 
 ## Bring your own policy
@@ -99,6 +101,7 @@ The ten that do not walk: eight flat-floor networks of ANYmal, A1, Go1 and Go2 s
 - Without a settings file the page tries the usual layouts, keeps the one that walks best, and says that it guessed.
 - A file that does not fit is refused with the reason, and the robot holds its pose. The sample gait never takes over.
 - "Save policy.json" writes everything the page understood into one file that can be dropped again.
+- Sensor noise on the policy's input is off until you switch it on. The levels come from the settings of the training or from you, and you can make them up to five times as strong. If the settings give no levels, the page says so and picks none for you. The Python kit adds the same numbers with `--noise`.
 - Policies that follow a recorded motion, such as a dance, are refused.
 
 Check it with your own files: `node test/policies.mjs cases.json`. The policies and robots in the table are not in this repository.
@@ -161,7 +164,8 @@ Not checked by an independent tool yet:
 - ROS 2 was tested with the page and `rosbridge_server`, not with Nav2 or a real robot. The messages keep the time of the simulation, so set `use_sim_time`.
 - The Python kit needs MuJoCo 4.2 for robots with flat feet. Older versions push flat feet sideways where two cells of the ground meet: an H1 that walks on the page fell after 1.7 seconds with 3.14.
 - The Python kit does not read the settings files of the training frameworks. Drop them on the page first and save `policy.json`.
-- A policy that wants a height map gets the true heights of the ground, not what a sensor would see.
+- A policy that wants a height map gets the true heights of the ground, not what a sensor would see. Noise can be added to them, but no blind spots.
+- The noise on a policy's input is drawn anew at every step. Errors that drift or arrive late are not simulated, and the sample gait and ROS 2 get exact numbers.
 - On the rocky forest path (`loi-da`) one patch of 3.8 m² beside the path was hidden from the LiDAR and is joined from its surroundings. Our own check allows 2 m², so this ground fails that check.
 - Logs and pallets lower than about 80 cm are not solid. Robots walk through them.
 - Simulated LiDAR was compared with 12 real scans per ground, against limits fixed beforehand. Two grounds were used for tuning and passed. The other three missed the 90 % limit for ground rays, with 77.9 % on the worst one, the forest slope.

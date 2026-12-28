@@ -21,8 +21,14 @@ policy.json (real2dsim-policy/1) holds the order of the joints, what the network
 Policy() puts the rate, pose and motors on the robot. The network receives the same numbers as on the page.
 act.extra = [...]            numbers a policy takes besides the three speeds, such as the height of the body (entry "extra" in policy.json)
 act.others = {"joint": rad}  angles for joints the policy leaves alone. The others hold still
-Policy(..., delay=0.02, torque=0.8, stiffness=1.0)   motors that differ from training, as in the Motors layer of the page"""
+Policy(..., delay=0.02, torque=0.8, stiffness=1.0)   motors that differ from training, as in the Motors layer of the page
+
+The network is told the exact numbers of the simulation. The sensors of a real robot do not give those:
+Policy(..., noise=1.0)       adds the noise the policy was trained with, as policy.json gives it. 2.0 = twice as strong, 0 = none (the default)
+Policy(..., noise=1.0, noise_levels={"joint_pos": 0.01, "joint_vel": 1.5})   your own levels, plus or minus, in rad, rad/s, m/s. Or {"std": 0.02} for a bell shape
+Policy(..., noise_seed=2)    another draw. The same number gives the same errors as "draw 2" on the page"""
 import json
+import warnings
 from pathlib import Path
 
 import mujoco
@@ -31,10 +37,74 @@ import numpy as np
 from serve_policy import load
 
 FORMAT, TAU = "real2dsim-policy/1", 2 * np.pi
+MEASURED = ["base_lin_vel", "base_ang_vel", "projected_gravity", "joint_pos", "joint_pos_abs", "joint_vel", "joint_torque", "height_scan", "base_height", "quat", "rpy", "roll_pitch"]
+
+
+class Noise:
+    """Errors on what a policy is told, the same draws as site/lib/noise.js. levels: one per input, None or {min, max} or {mean, std}. by: times as strong."""
+
+    def __init__(self, levels, by=1.0, seed=1):
+        for q in levels:
+            if q is not None and not self.good(q):
+                raise ValueError(f'a level of noise must be a number, {{"min", "max"}} or {{"mean", "std"}}, not {q}')
+        if not 0 <= by < np.inf or int(seed) != seed or seed < 1:
+            raise ValueError("noise must be 0 or more, noise_seed a whole number from 1 on")
+        self.levels, self.by, self.seed = levels, float(by), int(seed)
+        self.reset()
+
+    @staticmethod
+    def good(q):
+        try:
+            a, b = (np.asarray(q.get(k, 0 if k == "mean" else None), float) for k in (("mean", "std") if "std" in q else ("min", "max")))
+            return bool(np.isfinite(a).all() and np.isfinite(b).all() and np.all(b >= (0 if "std" in q else a)))
+        except (TypeError, ValueError, AttributeError):
+            return False
+
+    @staticmethod
+    def own(names, levels):
+        """A level per input from a dictionary by name. A plain number is plus or minus."""
+        can = [n for n in names if n in MEASURED]
+        lost = [k for k in levels if k not in can]
+        if lost:
+            raise ValueError(f"noise_levels: {lost} is nothing this policy gets from a sensor. It gets {can}")
+        less = [k for k, v in levels.items() if not isinstance(v, dict) and not 0 <= float(v) < np.inf]
+        if less:
+            raise ValueError(f"noise_levels: {less} must be 0 or more. A number means plus or minus")
+        return [levels[n] if isinstance(levels.get(n), dict) else {"min": -float(levels[n]), "max": float(levels[n])} if levels.get(n) else None for n in names]
+
+    def reset(self):
+        self.s, self.kept = ((self.seed * 2654435769) & 0xFFFFFFFF) or 1, None
+        for _ in range(8):
+            self.even()
+
+    def even(self):  # 0 to 1
+        s = self.s
+        s ^= (s << 13) & 0xFFFFFFFF
+        s ^= s >> 17
+        self.s = s = s ^ ((s << 5) & 0xFFFFFFFF)
+        return s / 4294967296
+
+    def bell(self):  # mean 0, standard deviation 1
+        if self.kept is not None:
+            k, self.kept = self.kept, None
+            return k
+        r, a = np.sqrt(-2 * np.log(1 - self.even() * 0.999999999)), TAU * self.even()
+        self.kept = r * np.sin(a)
+        return r * np.cos(a)
+
+    def draw(self, j, n):
+        """What is added to the n numbers of input j, or None."""
+        q = self.levels[j]
+        if q is None:
+            return None
+        if "std" in q:
+            return self.by * (np.asarray(q.get("mean", 0), float) + np.asarray(q["std"], float) * np.array([self.bell() for _ in range(n)]))
+        lo, hi = np.asarray(q["min"], float), np.asarray(q["max"], float)
+        return self.by * (lo + (hi - lo) * np.array([self.even() for _ in range(n)]))
 
 
 class Policy:
-    def __init__(self, env, net, settings, delay=0.0, torque=1.0, stiffness=1.0):
+    def __init__(self, env, net, settings, delay=0.0, torque=1.0, stiffness=1.0, noise=0.0, noise_levels=None, noise_seed=1):
         S = self.S = settings if isinstance(settings, dict) else json.loads(Path(settings).read_text(encoding="utf-8"))
         if S.get("format") != FORMAT:
             raise ValueError(f'the settings must have "format": "{FORMAT}". Save them on the web page with "Save policy.json"')
@@ -56,6 +126,13 @@ class Policy:
         strange = [t["name"] for t in self.terms if not hasattr(self, "_" + t["name"])]
         if strange:
             raise ValueError(f"this file cannot fill the input {strange}")
+        self.noise = None
+        if noise:
+            if noise_levels is None and not any("noise" in t for t in self.terms):
+                raise ValueError('policy.json does not say how much noise the training used. Give noise_levels, for example {"joint_pos": 0.01, "joint_vel": 1.5, "base_ang_vel": 0.2, "projected_gravity": 0.05}')
+            if noise_levels is None and S.get("noise_unread"):
+                warnings.warn(f"the noise of {S['noise_unread']} in training is of a kind this file does not know: that input stays exact")
+            self.noise = Noise([t.get("noise") for t in self.terms] if noise_levels is None else Noise.own([t["name"] for t in self.terms], noise_levels), noise, noise_seed)
         self.run, self.forget, size, acts = load(net)
         self.stand = np.array([j["stand"] for j in env.robot["joints"]], float)
         self.stand[self.J] = S["stand"]
@@ -107,6 +184,8 @@ class Policy:
 
     def reset(self):
         self.last, self.k, self.feet, self.past, self.extra = np.zeros(len(self.out)), 0, np.array([0, np.pi]), None, None
+        if self.noise:
+            self.noise.reset()
         self.forget()
 
     # what a policy can receive. The names are those in policy.json
@@ -159,13 +238,16 @@ class Policy:
         mujoco.mju_quat2Mat(R, d.qpos[3:7])
         c = {"v": v, "w": w, "g": g, "cmd": cmd, "p": d.qpos[:3], "R": R.reshape(3, 3), "quat": q, "q": d.qpos[7:7 + n], "qd": d.qvel[6:6 + n], "tau": d.actuator_force[:n]}
         now, lim = [], S.get("clip_observations")
-        for t in self.terms:
+        for j, t in enumerate(self.terms):
             o = np.asarray(getattr(self, "_" + t["name"])(c, t), float)
             if t["name"] == "extra" and len(o) != len(t["value"]):
                 raise ValueError(f'"extra" must be {len(t["value"])} numbers')
             o = o[t["pick"]] if "pick" in t else o
             cut = (lambda x: np.clip(x, *t["clip"])) if "clip" in t else (lambda x: x)
-            o = cut(o * t.get("scale", 1)) if t.get("scale_first") else cut(o) * t.get("scale", 1)
+            err = self.noise.draw(j, len(o)) if self.noise else None
+            late = err is not None and self.noise.levels[j].get("after_clip")
+            o = o if err is None or late else o + err
+            o = cut(o * t.get("scale", 1)) if t.get("scale_first") else (cut(o) + err if late else cut(o)) * t.get("scale", 1)
             now.append(o if lim is None else np.clip(o, -lim, lim))
         H, own = S.get("history"), max(t.get("frames", 1) for t in self.terms)
         frames = H["frames"] if H else own

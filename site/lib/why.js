@@ -8,7 +8,7 @@
 // Why did the robot fall? The run is done again, each time with ONE thing taken out: the late motors, the water, the wind, the shape of the ground.
 // A part is called the cause only when the robot stops falling without it, counted over several runs that differ by a hair. A reading that looks bad is never enough:
 // feet also slip in runs that end well, and motors sit at their limit while a robot walks on. Those readings are given as readings.
-import { dress, PLAIN } from './stack.js'; import { cover } from './cover.js'; import { Sim } from './sim.js'; import { flattenObstacles } from './obstacles.js';
+import { dress, PLAIN } from './stack.js'; import { cover } from './cover.js'; import { noisy } from './noise.js'; import { Sim } from './sim.js'; import { flattenObstacles } from './obstacles.js';
 
 /** The rule. Tightened once, after it blamed a harmless delay in 1 of 20 hidden faults, and then tried on new ones (test/why.mjs). BACK: seconds before the fall where the runs part. ON: how long a robot must stay up after the moment it fell. FIRST runs that all fall clear a part at once. SURE: chance that such a difference is luck. MANY: runs of a first count, after which at most one may still fall. MOST: with as many again, WIDE times as different from each other, where at most one more may fall, while the run itself still falls. LONG: seconds a run may last to be done again. SHAKE: how far the runs differ, rad and rad/s per joint. */
 export const RULE = { BACK: 6, ON: 4, FIRST: 3, MANY: 6, MOST: 12, SURE: .001, WIDE: 3, SHAKE: [.01, .05], LONG: 180 }, FORMAT = 'real2dsim-why/1';
@@ -17,17 +17,17 @@ const choose = (n, k) => { let v = 1; for (let i = 0; i < k; i++) v = v * (n - i
 export function luck(a, n, b, m) { let s = 0; for (let k = a; k <= Math.min(n, a + b); k++) if (a + b - k <= m) s += choose(n, k) * choose(m, a + b - k); return s / choose(n + m, a + b); }
 const dice = s => () => (s = Math.imul(s ^ s >>> 15, s | 1), s ^= s + Math.imul(s ^ s >>> 7, s | 61), ((s ^ s >>> 14) >>> 0) / 4294967296);
 
-/** What can be taken out, and what stands there instead. floor: an even floor. dry: hard, dry, usual grip. w: other weather. motors, others: other layers. sheet: the robot as it came, without the student's numbers. open: the policy sees everything again. pace: a share of the speed asked for. */
+/** What can be taken out, and what stands there instead. floor: an even floor. dry: hard, dry, usual grip. w: other weather. motors, others: other layers. sheet: the robot as it came, without the student's numbers. open: the policy sees everything again. hush: it is told the true numbers. pace: a share of the speed asked for. */
 export const SWAPS = {
-  delay: { motors: { delay: 0 } }, torque: { motors: { torque: 1 } }, stiffness: { motors: { stiffness: 1 } }, hidden: { open: true }, sheet: { sheet: true }, others: { others: true }, surface: { dry: true }, wind: { w: w => ({ ...w, wind: 0 }) }, obstacles: { noObs: true }, shape: { floor: true },
-  all: { floor: true, noObs: true, dry: true, w: w => ({ ...w, wind: 0 }), motors: PLAIN, others: true, sheet: true, open: true },
+  delay: { motors: { delay: 0 } }, torque: { motors: { torque: 1 } }, stiffness: { motors: { stiffness: 1 } }, hidden: { open: true }, noise: { hush: true }, sheet: { sheet: true }, others: { others: true }, surface: { dry: true }, wind: { w: w => ({ ...w, wind: 0 }) }, obstacles: { noObs: true }, shape: { floor: true },
+  all: { floor: true, noObs: true, dry: true, w: w => ({ ...w, wind: 0 }), motors: PLAIN, others: true, sheet: true, open: true, hush: true },
   water: { w: w => ({ ...w, rain: 0, minutes: 0, after: 0, now: null }) }, cold: { w: w => ({ ...w, temp: 15, snow: 0, frost: 0 }) }, loose: { w: w => ({ ...w, soft: 0 }) }, dust: { w: w => ({ ...w, dust: 0 }) },
   slow: { pace: .5 }, strong: { motors: { torque: 2 } }, best: { w: w => ({ ...w, grip: 1 }) }, // best: the highest grip anyone has published for this surface in this weather
 };
 const LAYER = ['delay', 'torque', 'stiffness'];
 /** Which parts differ from their clean state in a run, so that taking them out means something. */
 export function suspects({ tape, wet, soil, plainer, g }) {
-  const all = [tape.layers, ...tape.events.filter(e => e.layers).map(e => e.layers)], W = tape.w ? [tape.w, ...tape.events.filter(e => e.w).map(e => e.w)] : [], out = LAYER.filter(k => all.some(l => l.motors[k] !== PLAIN[k])); if (all.some(l => l.hidden?.length)) out.push('hidden'); if (plainer) out.push('sheet'); if (all.some(l => l.others.kind === 'code')) out.push('others');
+  const all = [tape.layers, ...tape.events.filter(e => e.layers).map(e => e.layers)], W = tape.w ? [tape.w, ...tape.events.filter(e => e.w).map(e => e.w)] : [], out = LAYER.filter(k => all.some(l => l.motors[k] !== PLAIN[k])); if (all.some(l => l.hidden?.length)) out.push('hidden'); if (all.some(l => l.noise?.from)) out.push('noise'); if (plainer) out.push('sheet'); if (all.some(l => l.others.kind === 'code')) out.push('others');
   if (soil || (wet && tape.w)) out.push('surface'); if (W.some(w => w.wind > 0)) out.push('wind'); if (g?.obstacles?.length) out.push('obstacles'); return [...out, 'shape'];
 }
 /** Which parts of the weather made the surface what it is. */
@@ -40,7 +40,7 @@ export class Tape {
   cmd(k, v) { const a = this.now; if (a && a[0] === v[0] && a[1] === v[1] && a[2] === v[2]) return; this.events.push({ k, cmd: this.now = Array.from(v) }); }
   change(k, o) { this.now = null; this.events.push({ k, ...(o.layers ? { layers: keep(o.layers) } : { w: { ...o.w } }) }); }
 }
-const keep = l => ({ guide: { ...l.guide }, others: { ...l.others }, motors: { ...PLAIN, ...l.motors }, hidden: [...(l.hidden || [])] });
+const keep = l => ({ guide: { ...l.guide }, others: { ...l.others }, motors: { ...PLAIN, ...l.motors }, hidden: [...(l.hidden || [])], noise: l.noise?.from ? { ...l.noise, own: { ...l.noise.own } } : null });
 
 // ---------- one moment of a run, kept so that many runs can go on from it
 const SIM = ['t', 'k', 's', 'dist', 'low', 'stuck', 'turn', 'k0', 'cmd', 'target', 'guideAt', 'last', 'trail', 'state', 'fallen', 'done', 'off', 'was'];
@@ -97,10 +97,10 @@ export class Bench {
   make(/** @type {any} */ { swap = {}, mine, ground, sheet }, like) { const wet = mine ?? (this.tape.w ? this.wet.twin(this.tape.w) : undefined); return new Sim(this.mj, ground || this.g, this.rob, { ...this.opt, an: this.an, setup: sheet || this.opt.setup, soil: swap.dry ? undefined : this.soil, wet, like: sheet ? undefined : like }); }
   /** One run. shake: 0 = exactly as it was, else the number of a small disturbance. from: null = from where the robot was set down, a stored moment, or { down } = stands anew at the place of that moment. */
   * run(id, shake, from, rec) {
-    const { s, wet, same } = this.scene(id), swap = /** @type {any} */ (SWAPS[id] || {}), { tape, events } = this, W = w => swap.w ? swap.w(w) : w, L = l => ({ guide: l.guide, others: swap.others ? { kind: 'hold' } : l.others, motors: { ...l.motors, ...swap.motors }, hidden: swap.open ? [] : l.hidden }), slow = v => swap.pace ? v.map(q => q * swap.pace) : v, twin = w => this.wet.twin(W(w), { floor: swap.floor ? this.floor : null, dry: swap.dry }), steered = l => l.guide.kind !== 'path' && l.guide.kind !== 'code', down = from?.down, k0 = from ? (down || from).k : 0; let i = 0, now = tape.layers, w = tape.w, cmd = null, late = false;
+    const { s, wet, same } = this.scene(id), swap = /** @type {any} */ (SWAPS[id] || {}), { tape, events } = this, W = w => swap.w ? swap.w(w) : w, L = l => ({ guide: l.guide, others: swap.others ? { kind: 'hold' } : l.others, motors: { ...l.motors, ...swap.motors }, hidden: swap.open ? [] : l.hidden, noise: swap.hush ? null : l.noise }), slow = v => swap.pace ? v.map(q => q * swap.pace) : v, twin = w => this.wet.twin(W(w), { floor: swap.floor ? this.floor : null, dry: swap.dry }), steered = l => l.guide.kind !== 'path' && l.guide.kind !== 'code', down = from?.down, k0 = from ? (down || from).k : 0; let i = 0, now = tape.layers, w = tape.w, cmd = null, late = false;
     while (i < events.length && events[i].k < k0) { const e = events[i++]; if (e.layers) now = e.layers; if (e.w) { w = e.w; late = true; } if (e.cmd) cmd = e.cmd; } s.pace = swap.pace ?? null;
-    if (s.weather) { s.weather.wet = late ? twin(w) : wet; s.weather.set(W(w)); } this.mind(s); if (from && !down) { dress(s, L(now)); resume(s, from, swap); cover(s, L(now).hidden); } else { s.place(...(down ? down.at : tape.at)); this.mind(s); dress(s, L(now)); if ((id == null || same) && !down && !swap.dry && !swap.w) back(s, tape.state); }
-    if (cmd && steered(now)) s.cmd = slow(cmd); const add = down ? down.k : 0, { d } = s, n = s.n, nq = 7 + n; if (shake) nudge(s, shake); rec?.open(s, add);
+    if (s.weather) { s.weather.wet = late ? twin(w) : wet; s.weather.set(W(w)); } this.mind(s); if (from && !down) { dress(s, L(now)); resume(s, from, swap); cover(s, L(now).hidden); noisy(s, L(now).noise); } else { s.place(...(down ? down.at : tape.at)); this.mind(s); dress(s, L(now)); if ((id == null || same) && !down && !swap.dry && !swap.w) back(s, tape.state); }
+    if (cmd && steered(now)) s.cmd = slow(cmd); const add = down ? down.k : 0, { d } = s, n = s.n, nq = 7 + n; if (shake) { nudge(s, shake); s.ctl?.noise?.reset(shake); } rec?.open(s, add); // other errors in every run: a fall that needs one particular draw is bad luck
     const was = new Map(), film = [], lamps = [], spots = [], hard = new Float64Array(n); let N = 0, slips = 0, fulls = 0, steps = 0;
     while (s.k + add < this.last && !s.fallen) {
       const k = s.k + add; while (i < events.length && events[i].k <= k) { const e = events[i++]; if (e.cmd) s.cmd = slow(e.cmd); if (e.layers) { dress(s, L(now = e.layers)); rec?.motors(s, k); } if (e.w && s.weather) { s.weather.wet = twin(e.w); s.weather.set(W(e.w)); } }

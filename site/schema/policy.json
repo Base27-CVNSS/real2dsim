@@ -112,6 +112,95 @@
        "type": "integer",
        "minimum": 0
       }
+     },
+     "noise": {
+      "description": "The noise training added to this input, in its own unit, before it was cut and scaled. Used only when noise is switched on.",
+      "anyOf": [
+       {
+        "type": "object",
+        "required": [
+         "min",
+         "max"
+        ],
+        "properties": {
+         "min": {
+          "anyOf": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "array",
+            "items": {
+             "type": "number"
+            },
+            "minItems": 1
+           }
+          ]
+         },
+         "max": {
+          "anyOf": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "array",
+            "items": {
+             "type": "number"
+            },
+            "minItems": 1
+           }
+          ]
+         },
+         "after_clip": {
+          "type": "boolean",
+          "description": "Added after the cut instead, as legged_gym does with the height map."
+         }
+        },
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "required": [
+         "std"
+        ],
+        "properties": {
+         "mean": {
+          "anyOf": [
+           {
+            "type": "number"
+           },
+           {
+            "type": "array",
+            "items": {
+             "type": "number"
+            },
+            "minItems": 1
+           }
+          ]
+         },
+         "std": {
+          "anyOf": [
+           {
+            "type": "number",
+            "minimum": 0
+           },
+           {
+            "type": "array",
+            "items": {
+             "type": "number",
+             "minimum": 0
+            },
+            "minItems": 1
+           }
+          ]
+         },
+         "after_clip": {
+          "type": "boolean"
+         }
+        },
+        "additionalProperties": false
+       }
+      ]
      }
     }
    },
@@ -353,6 +442,20 @@
     },
     "additionalProperties": false
    }
+  },
+  "noise_from": {
+   "enum": [
+    "off",
+    "legged_gym"
+   ],
+   "description": "off: training added no noise. legged_gym: the settings gave no levels of their own, these are the ones legged_gym starts from."
+  },
+  "noise_unread": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "description": "Inputs whose noise in training is of a kind the page does not know."
   },
   "guessed": {
    "type": "array",

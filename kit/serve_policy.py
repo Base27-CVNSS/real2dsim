@@ -16,13 +16,28 @@ policy.json says how the policy was trained: order of the joints, scales, motors
 state holds what the robot feels: position, quaternion (w x y z), linear_velocity, angular_velocity, gravity, joint_position, joint_velocity,
 joint_torque, and command and t. Only programs on this computer can connect, and only pages listed in --origin.
 A program of your own that sends no Origin header, such as a Python script, needs --allow-no-origin."""
-import argparse, asyncio, importlib.util, inspect, json, sys
+import argparse, asyncio, importlib.util, inspect, json, sys, warnings
 from pathlib import Path
 
 import numpy as np
 
 PROTOCOL = "real2dsim-link/1"
 PAGES = ["https://real2dsim.com", "https://www.real2dsim.com", "http://localhost:8120", "http://127.0.0.1:8120"]
+
+
+def scripted(file):
+    """Opens a TorchScript file. PyTorch is retiring that format: 2.16 has no torch.jit.load any more, though the function is still inside."""
+    import torch
+    get = getattr(torch.jit, "load", None)
+    if get is None:
+        try:
+            from torch.jit._serialization import load as get
+        except ImportError:
+            sys.exit(f"PyTorch {torch.__version__} cannot open TorchScript files such as {file.name}. Use the .onnx file of the same policy, or an older PyTorch: pip install \"torch<2.16\"")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", FutureWarning)
+        warnings.simplefilter("ignore", DeprecationWarning)
+        return get(str(file), map_location="cpu").eval()
 
 
 def load(file):
@@ -49,7 +64,7 @@ def load(file):
         import torch
         torch.set_num_threads(1)
         try:
-            net = torch.jit.load(str(file), map_location="cpu").eval()
+            net = scripted(file)
         except RuntimeError:
             sys.exit(f"{file.name} is a training checkpoint: it holds the weights but not the network. Drop it on the web page, which can read it, or export the policy (Isaac Lab: play.py writes exported/policy.pt and policy.onnx).")
 

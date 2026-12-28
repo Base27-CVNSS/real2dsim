@@ -1,0 +1,126 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://real2dsim.com/schema/robot_policy_manifest.json",
+ "title": "A robot, where its sensors sit and the policy that drives it (robot_policy_manifest.json), as real2Dsim writes it",
+ "type": "object",
+ "required": [
+  "schema"
+ ],
+ "properties": {
+  "schema": {
+   "const": "robot_policy_manifest/1"
+  },
+  "robot_name": {
+   "type": "string"
+  },
+  "kind": {
+   "type": "string",
+   "description": "quad, biped, wheels or other. For people; the page works it out again from the URDF."
+  },
+  "joints": {
+   "type": [
+    "array",
+    "null"
+   ],
+   "items": {
+    "type": "string"
+   },
+   "description": "Joints the robot must have, by their names in the URDF."
+  },
+  "needs": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/kind"
+   },
+   "uniqueItems": true,
+   "description": "Kinds of sensor the robot must carry. The robot is not started while one is missing."
+  },
+  "sensor_mounts": {
+   "type": "array",
+   "maxItems": 64,
+   "items": {
+    "type": "object",
+    "required": [
+     "sensor",
+     "link"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "sensor": {
+      "anyOf": [
+       {
+        "$ref": "#/$defs/kind"
+       },
+       {
+        "enum": [
+         "mid360",
+         "l2",
+         "xt32",
+         "vlp16",
+         "a1",
+         "d435i",
+         "vl53",
+         "luna",
+         "sr04",
+         "mpu"
+        ]
+       }
+      ],
+      "description": "A kind of sensor, or one of the simulated sensors of the page."
+     },
+     "link": {
+      "type": "string",
+      "description": "A link of the URDF."
+     },
+     "xyz": {
+      "$ref": "#/$defs/three",
+      "description": "Metres, in the axes of the link."
+     },
+     "rpy": {
+      "$ref": "#/$defs/three",
+      "description": "Radians, as in a URDF origin."
+     },
+     "axes": {
+      "enum": [
+       "body",
+       "optical"
+      ],
+      "description": "body: x looks out, y left, z up. optical: z looks out, x right, y down."
+     }
+    }
+   }
+  },
+  "policy": {
+   "anyOf": [
+    {
+     "type": "null"
+    },
+    {
+     "$ref": "https://real2dsim.com/schema/policy.json"
+    }
+   ],
+   "description": "The whole policy.json of the page, unchanged."
+  }
+ },
+ "$defs": {
+  "kind": {
+   "enum": [
+    "lidar",
+    "depth",
+    "camera",
+    "range",
+    "imu"
+   ]
+  },
+  "three": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   },
+   "minItems": 3,
+   "maxItems": 3
+  }
+ }
+}

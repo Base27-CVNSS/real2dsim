@@ -62,6 +62,18 @@ jobs:
       - name: Simulated sensor datasheet checks
         run: node test/sensors.mjs
 
+      - name: Check of the robot before it moves
+        run: node test/preflight.mjs
+
+      - name: Noise on the input of a policy
+        run: ONLY=read,draw,chain,runs node test/noise.mjs
+
+      - name: The weight of the robot, typed in
+        run: node test/weight.mjs
+
+      - name: Sensor blocks, and their C++ against the page
+        run: node test/blocks.mjs
+
       - name: Build static bundle & verify dist boundary
         run: |
           node tools/build_site.mjs

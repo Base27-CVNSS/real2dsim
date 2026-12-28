@@ -62,6 +62,7 @@ Hai policy hình người được tác giả huấn luyện trên sàn phẳng 
 - Đặt các tầng quanh policy: tầng dẫn đường ra lệnh, đoạn mã thứ hai điều khiển tay, động cơ yếu hơn hoặc trễ hơn lúc huấn luyện. Xem mục "Bốn tầng".
 - Mở sơ đồ khối để thấy policy đọc gì, trả ra gì và sống nhờ đâu. Robot ngã thì bấm hỏi vì sao. Xem mục "Vì sao ngã?".
 - Gắn một trong mười cảm biến giả, từ HC-SR04 đến Hesai XT32. Góc nhìn, số tia và độ nhiễu lấy theo tài liệu hãng, số nào phải đoán thì có ghi. Trên map của bạn, cảm biến còn thấy các vật đã đặt, đúng theo hình mẫu 3D.
+- **[Experimental / Untested]** Robot bốn chân, mỗi chân ba khớp, chưa có cảm biến lẫn policy? Mở bảng Khối cảm biến: trang gắn thử một con MPU-6050 giả, tự tìm bộ số hợp với robot, rồi cho thấy có khối và không có khối thì robot đứng vững và đi tiếp được bao nhiêu lượt. Chọn đúng servo trong danh sách hoặc gõ hai con số trên tờ thông số, vì servo yếu quá thì không cõng nổi robot, và trang sẽ báo. Cân luôn robot thật rồi nhập vào đây hoặc ở bảng Robot, vì số trong URDF hay là số đoán. Thấy có ích thì tải mã Arduino: qua PCA9685 cho ESP32, ESP32-C3, ESP8266, hoặc xuất thẳng từ chân của ESP32 thường. Mã này chưa chạy trên robot thật nào, và servo chỉ quay sau khi bạn tự bật.
 - Bật thời tiết, tự chỉnh hoặc bốc ngẫu nhiên từ ôn hòa tới khắc nghiệt: mưa ngấm xuống và đọng ở chỗ trũng, gió giật, tuyết, băng, sương mù. Độ bám, đất mềm, lực đẩy vào robot và cảm biến đổi theo. Không số nào đo tại các sân này: trong 105 số độ bám, 36 số có phép đo đã công bố cho loại bề mặt đó, 7 số đo bằng lốp xe, 62 số là ước lượng.
 - Rải thêm đá cản nhân tạo dọc lối đi (đá sỏi rải hoặc đá lở, mặc định tắt) theo mã seed, mật độ và kích cỡ để thử độ bền dáng đi và domain randomization. Từng khối đá là đa diện lồi bám sát độ dốc, cản vật lý trong MuJoCo, bị tia cảm biến và `height_scan` nhìn thấy, và tách riêng được trong “Vì sao ngã?”.
 - Tải sân về, huấn luyện bằng Python và MuJoCo trên máy mình. Policy nhận cùng những con số như trên trang, và bộ Python đọc được file `policy.json` trang lưu ra.
@@ -74,6 +75,7 @@ python real2dsim_env.py --sensor xt32
 python real2dsim_env.py --weather storm
 python real2dsim_env.py --obstacles rockfall
 python real2dsim_env.py --policy my.onnx --settings policy.json --speed 0.5
+python real2dsim_env.py --policy my.onnx --settings policy.json --noise 1
 ```
 
 ## Nạp policy của bạn
@@ -99,6 +101,7 @@ Mười policy chưa đi được: tám mạng của ANYmal, A1, Go1, Go2 đứn
 - Không có file cấu hình thì trang thử các cách đọc quen thuộc, giữ cách đi tốt nhất và ghi rõ là đoán.
 - File không khớp thì trang từ chối, nói lý do, robot giữ thế đứng. Dáng đi mẫu không bao giờ chạy thay.
 - Nút "Lưu policy.json" ghi mọi thứ trang đã hiểu vào một file, thả lại là dùng được.
+- Nhiễu cảm biến ở đầu vào của policy mặc định tắt. Mức nhiễu lấy từ file cấu hình lúc huấn luyện hoặc do bạn nhập, tăng được tới năm lần. File không ghi mức thì trang nói rõ và không tự chọn thay. Bộ Python cộng đúng những con số đó khi chạy với `--noise`.
 - Policy bám theo chuyển động mẫu, như bài nhảy, thì bị từ chối.
 
 Tự kiểm với file của bạn: `node test/policies.mjs cases.json`. Policy và robot trong bảng không nằm trong kho này.
@@ -161,7 +164,8 @@ Chưa có công cụ độc lập nào kiểm những điểm sau:
 - ROS 2 mới thử giữa trang và `rosbridge_server`, chưa thử với Nav2 hay robot thật. Các tin mang giờ của mô phỏng, nên hãy đặt `use_sim_time`.
 - Bộ Python cần MuJoCo 4.2 cho robot bàn chân phẳng. Bản cũ hơn đẩy ngang bàn chân ở chỗ hai ô đất giáp nhau: H1 đi được trên trang lại ngã sau 1,7 giây với bản 3.14.
 - Bộ Python không đọc file cấu hình của các bộ huấn luyện. Thả chúng vào trang trước rồi lưu `policy.json`.
-- Policy cần bản đồ độ cao thì được trang đưa độ cao thật của sân, không phải thứ cảm biến nhìn thấy.
+- Policy cần bản đồ độ cao thì được trang đưa độ cao thật của sân, không phải thứ cảm biến nhìn thấy. Cộng nhiễu vào đó được, nhưng chưa có vùng khuất.
+- Nhiễu ở đầu vào của policy được rút mới ở từng bước. Sai số trôi dần hay đến trễ chưa có, còn dáng đi mẫu và ROS 2 vẫn nhận số đúng tuyệt đối.
 - Ở Lối đá trong rừng thông (`loi-da`) có một mảng 3,8 m² sát lối đi LiDAR không thấy, phải nối từ xung quanh. Ngưỡng tự đặt là 2 m², nên sân này trượt bài kiểm tra đó.
 - Khúc gỗ, pallet thấp hơn khoảng 80 cm chưa có khối cản, robot đi xuyên qua.
 - LiDAR giả được chấm với 12 lượt quét thật ở mỗi sân, ngưỡng đặt trước khi chấm. Hai sân dùng để chỉnh thì đạt. Ba sân còn lại trượt ngưỡng 90 % cho tia chạm mặt đất, thấp nhất là Dốc rừng 77,9 %.

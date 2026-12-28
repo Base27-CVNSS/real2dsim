@@ -194,20 +194,35 @@ class Driver:
 
 
 class Ready:
-    """The trained policy that came with a ready robot: robot.json says how it was trained. act = Ready(env, "walk.onnx"); env.step(act(env.obs()))"""
+    """The trained policy that came with a ready robot: robot.json says how it was trained. act = Ready(env, "walk.onnx"); env.step(act(env.obs()))
+    noise, noise_levels, noise_seed: errors on what it is told, as in real2dsim_policy.py. The levels are yours to give"""
 
-    def __init__(self, env, file):
+    def __init__(self, env, file, noise=0.0, noise_levels=None, noise_seed=1):
         import onnxruntime as ort
         self.env, self.p, self.phase = env, env.robot["policy"], np.array([0, np.pi])
         self.net = ort.InferenceSession(str(file), providers=["CPUExecutionProvider"])
         env.scale[:] = self.p["action_scale"]
         self.mute = [i for i, j in enumerate(env.robot["joints"]) if j["name"] in self.p.get("still", [])]
+        self.noise = None
+        if noise:
+            from real2dsim_policy import Noise
+            if not noise_levels:
+                raise ValueError('the makers of this policy do not say how much noise they trained with. Give noise_levels, for example {"joint_pos": 0.01, "joint_vel": 1.5}')
+            self.parts = [("base_lin_vel", 3), ("base_ang_vel", 3), ("projected_gravity", 3), ("command", 3), ("joint_pos", env.n), ("joint_vel", env.n)]
+            self.noise = Noise(Noise.own([k for k, _ in self.parts], noise_levels), noise, noise_seed)
 
     def __call__(self, o):
         o, n, p = o.copy(), self.env.n, self.p
         o[:3] += np.cross(o[3:6], p.get("imu", [0, 0, 0]))  # the speed where the makers put the sensor
         for i in self.mute:
             o[12 + i] = o[12 + n + i] = 0
+        if self.noise:
+            at = 0
+            for j, (_, k) in enumerate(self.parts):
+                e = self.noise.draw(j, k)
+                if e is not None:
+                    o[at:at + k] += e
+                at += k
         beat = np.full(2, np.pi) if p.get("rest") and np.linalg.norm(o[9:12]) < 0.01 else self.phase
         self.phase = (self.phase + 2 * np.pi * p["beat_hz"] / self.env.RATE + np.pi) % (2 * np.pi) - np.pi
         return self.net.run(None, {self.net.get_inputs()[0].name: np.r_[o, np.cos(beat), np.sin(beat)].astype(np.float32)[None]})[0][0]
@@ -532,8 +547,19 @@ def main():
     p.add_argument("--weather", help="a name from weather_table.json (clear to extreme), or random:0.7 (0 mild, 1 severe)")
     p.add_argument("--obstacles", help="synthetic rock obstacles: cobbles, rockfall, random, or random:0.7 (off by default)")
     p.add_argument("--surface", help="what the whole ground is made of, when the package has no ground_surface.gz: gravel, grass, mud, asphalt ...")
+    p.add_argument("--noise", type=float, default=0, help="errors on what the policy is told: 1 = as strong as in training, 0 = none")
+    p.add_argument("--noise-levels", help="your own levels, plus or minus: joint_pos=0.01,joint_vel=1.5,base_ang_vel=0.2,projected_gravity=0.05")
+    p.add_argument("--noise-seed", type=int, default=1, help="another number, other errors")
     p.add_argument("--view", action="store_true")
     a = p.parse_args()
+    told, ASK = {}, "the files of this policy do not say how much noise it was trained with. Give --noise-levels joint_pos=0.01,joint_vel=1.5,base_ang_vel=0.2,projected_gravity=0.05"
+    if a.noise:
+        if not a.policy:
+            p.error("--noise is for a trained policy: give --policy as well")
+        try:
+            told = {"noise": a.noise, "noise_seed": a.noise_seed, "noise_levels": {k.strip(): float(v) for k, v in (q.split("=") for q in a.noise_levels.split(","))} if a.noise_levels else None}
+        except ValueError:
+            p.error("--noise-levels looks like joint_pos=0.01,joint_vel=1.5")
     env = Env(soil=a.soil, sensor=a.sensor, weather=a.weather, surface=a.surface, obstacles=a.obstacles)
     print(env.ground["name"], "|", env.robot["robot"], "|", env.n, "joints |", OBS)
     act = lambda o: env.still
@@ -541,13 +567,25 @@ def main():
         env.command[0], act = a.speed, Driver(env)
     if a.policy and a.settings:
         from real2dsim_policy import Policy
-        act = Policy(env, a.policy, a.settings)
+        try:
+            act = Policy(env, a.policy, a.settings, **told)
+        except ValueError as e:
+            if told:
+                p.error(ASK if a.noise_levels is None else str(e).replace("noise_levels", "--noise-levels"))
+            raise
         env.reset()
         env.command[0] = 0.4 if a.speed is None else a.speed
     elif a.policy and Path(a.policy).name == env.robot.get("policy", {}).get("file"):
         env.command[0] = 0.4 if a.speed is None else a.speed
-        act = Ready(env, a.policy)
+        try:
+            act = Ready(env, a.policy, **told)
+        except ValueError as e:
+            if told:
+                p.error(ASK if a.noise_levels is None else str(e).replace("noise_levels", "--noise-levels"))
+            raise
     elif a.policy:
+        if told:
+            p.error("--noise needs --settings policy.json, which says what the numbers of the input mean")
         import onnxruntime as ort
         s = ort.InferenceSession(a.policy)
         i = s.get_inputs()[0]

@@ -14,6 +14,12 @@
   "robot": {
    "type": "string"
   },
+  "robot_mass_kg": {
+   "type": "number",
+   "minimum": 0.1,
+   "maximum": 1000,
+   "description": "What the robot really weighs. Left out: the weight in its URDF."
+  },
   "ground": {
    "type": "string"
   },
@@ -75,7 +81,8 @@
         "file",
         "code",
         "link",
-        "ros"
+        "ros",
+        "blocks"
        ]
       },
       "code": {
@@ -86,6 +93,168 @@
       },
       "settings": {
        "type": "string"
+      },
+      "noise": {
+       "type": "object",
+       "description": "Errors on what the policy is told. Left out: none.",
+       "required": [
+        "from"
+       ],
+       "properties": {
+        "from": {
+         "enum": [
+          "training",
+          "own"
+         ],
+         "description": "training: the levels in policy.json. own: those in plus_minus."
+        },
+        "level": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 5,
+         "description": "Times as strong."
+        },
+        "seed": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 999999
+        },
+        "plus_minus": {
+         "type": "object",
+         "propertyNames": {
+          "enum": [
+           "base_lin_vel",
+           "base_ang_vel",
+           "projected_gravity",
+           "joint_pos",
+           "joint_pos_abs",
+           "joint_vel",
+           "joint_torque",
+           "height_scan",
+           "base_height",
+           "quat",
+           "rpy",
+           "roll_pitch"
+          ]
+         },
+         "additionalProperties": {
+          "type": "number",
+          "minimum": 0
+         }
+        }
+       },
+       "additionalProperties": false
+      },
+      "block": {
+       "type": "object",
+       "description": "The balance block of the sensor blocks: an MPU-6050 and a gait that knows nothing else.",
+       "required": [
+        "lean",
+        "kz",
+        "ks",
+        "ksd",
+        "dead",
+        "shove",
+        "low",
+        "wide",
+        "tau"
+       ],
+       "properties": {
+        "on": {
+         "enum": [
+          0,
+          1
+         ],
+         "description": "0: the gait alone."
+        },
+        "lim": {
+         "type": "number"
+        },
+        "lean": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1.2,
+         "description": "Shift of the weight on a slope."
+        },
+        "kz": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 1,
+         "description": "Levelling of the body."
+        },
+        "ks": {
+         "type": "number",
+         "minimum": -0.3,
+         "maximum": 0.9,
+         "description": "Step towards the side it leans to."
+        },
+        "ksd": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 0.3,
+         "description": "Step further the faster it tips."
+        },
+        "dead": {
+         "type": "number",
+         "minimum": 0.1,
+         "maximum": 3,
+         "description": "Swaying below this is ignored, rad/s for a leg of 0.2 m."
+        },
+        "shove": {
+         "type": "number",
+         "minimum": 0.3,
+         "maximum": 4,
+         "description": "Swaying above this counts as a shove, rad/s for a leg of 0.2 m."
+        },
+        "low": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 0.12,
+         "description": "Crouch when shoved, share of the standing height."
+        },
+        "wide": {
+         "type": "number",
+         "minimum": 0,
+         "maximum": 0.3,
+         "description": "Spread of the legs when shoved, share of the standing height."
+        },
+        "tau": {
+         "type": "number",
+         "minimum": 0.4,
+         "maximum": 1.5,
+         "description": "How long the gyro is trusted, seconds for a leg of 0.2 m."
+        }
+       },
+       "additionalProperties": false
+      },
+      "stiffness": {
+       "type": "number",
+       "minimum": 0.3,
+       "maximum": 20,
+       "description": "For the sensor blocks with geared motors: how many times stiffer than the page guesses the motors hold their angle."
+      },
+      "servo": {
+       "type": "object",
+       "description": "For the sensor blocks with hobby servos: the numbers of the data sheet.",
+       "required": [
+        "kgcm",
+        "sec"
+       ],
+       "properties": {
+        "kgcm": {
+         "type": "number",
+         "minimum": 0.5,
+         "maximum": 500,
+         "description": "Stall torque, kg·cm."
+        },
+        "sec": {
+         "type": "number",
+         "minimum": 0.02,
+         "maximum": 2,
+         "description": "Seconds for 60 degrees without a load."
+        }
+       },
+       "additionalProperties": false
       }
      },
      "additionalProperties": false,
@@ -101,6 +270,32 @@
        "then": {
         "required": [
          "code"
+        ]
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "module": {
+          "const": "blocks"
+         }
+        }
+       },
+       "then": {
+        "required": [
+         "block"
+        ],
+        "anyOf": [
+         {
+          "required": [
+           "stiffness"
+          ]
+         },
+         {
+          "required": [
+           "servo"
+          ]
+         }
         ]
        }
       }
