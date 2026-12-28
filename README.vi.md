@@ -60,9 +60,10 @@ Hai policy hình người được tác giả huấn luyện trên sàn phẳng 
 - Nạp URDF của bạn, robot có chân hay có bánh xe đều được, kèm mesh `.stl`, `.obj`, `.dae`, thả cả thư mục hoặc file zip. Trang đoán lực động cơ, độ cứng khớp và thế đứng, đánh dấu chỗ nào là đoán, bạn sửa lại được.
 - Lái bằng W A S D, hoặc chạy policy: viết JavaScript ngay trên trang, nạp mạng đã huấn luyện kèm file cấu hình của nó, dùng chương trình Python trên máy bạn, hoặc nối ROS 2. Xem mục "Nạp policy của bạn".
 - Đặt các tầng quanh policy: tầng dẫn đường ra lệnh, đoạn mã thứ hai điều khiển tay, động cơ yếu hơn hoặc trễ hơn lúc huấn luyện. Xem mục "Bốn tầng".
+- Trước khi robot nhúc nhích, trang báo file của bạn còn thiếu gì: khối lượng, khớp, cảm biến mà policy cần. Xem mục "Kiểm tra trước khi chạy".
 - Mở sơ đồ khối để thấy policy đọc gì, trả ra gì và sống nhờ đâu. Robot ngã thì bấm hỏi vì sao. Xem mục "Vì sao ngã?".
 - Gắn một trong mười cảm biến giả, từ HC-SR04 đến Hesai XT32. Góc nhìn, số tia và độ nhiễu lấy theo tài liệu hãng, số nào phải đoán thì có ghi. Trên map của bạn, cảm biến còn thấy các vật đã đặt, đúng theo hình mẫu 3D.
-- **[Experimental / Untested]** Robot bốn chân, mỗi chân ba khớp, chưa có cảm biến lẫn policy? Mở bảng Khối cảm biến: trang gắn thử một con MPU-6050 giả, tự tìm bộ số hợp với robot, rồi cho thấy có khối và không có khối thì robot đứng vững và đi tiếp được bao nhiêu lượt. Chọn đúng servo trong danh sách hoặc gõ hai con số trên tờ thông số, vì servo yếu quá thì không cõng nổi robot, và trang sẽ báo. Cân luôn robot thật rồi nhập vào đây hoặc ở bảng Robot, vì số trong URDF hay là số đoán. Thấy có ích thì tải mã Arduino: qua PCA9685 cho ESP32, ESP32-C3, ESP8266, hoặc xuất thẳng từ chân của ESP32 thường. Mã này chưa chạy trên robot thật nào, và servo chỉ quay sau khi bạn tự bật.
+- **[Experimental / Untested]** Robot bốn chân chưa có cảm biến lẫn policy thì gắn thử một con MPU-6050 giả, xem nó giúp được bao nhiêu, rồi tải mã Arduino về. Xem mục "Khối cảm biến".
 - Bật thời tiết, tự chỉnh hoặc bốc ngẫu nhiên từ ôn hòa tới khắc nghiệt: mưa ngấm xuống và đọng ở chỗ trũng, gió giật, tuyết, băng, sương mù. Độ bám, đất mềm, lực đẩy vào robot và cảm biến đổi theo. Không số nào đo tại các sân này: trong 105 số độ bám, 36 số có phép đo đã công bố cho loại bề mặt đó, 7 số đo bằng lốp xe, 62 số là ước lượng.
 - Rải thêm đá cản nhân tạo dọc lối đi (đá sỏi rải hoặc đá lở, mặc định tắt) theo mã seed, mật độ và kích cỡ để thử độ bền dáng đi và domain randomization. Từng khối đá là đa diện lồi bám sát độ dốc, cản vật lý trong MuJoCo, bị tia cảm biến và `height_scan` nhìn thấy, và tách riêng được trong “Vì sao ngã?”.
 - Tải sân về, huấn luyện bằng Python và MuJoCo trên máy mình. Policy nhận cùng những con số như trên trang, và bộ Python đọc được file `policy.json` trang lưu ra.
@@ -105,6 +106,23 @@ Mười policy chưa đi được: tám mạng của ANYmal, A1, Go1, Go2 đứn
 - Policy bám theo chuyển động mẫu, như bài nhảy, thì bị từ chối.
 
 Tự kiểm với file của bạn: `node test/policies.mjs cases.json`. Policy và robot trong bảng không nằm trong kho này.
+
+### Kiểm tra trước khi chạy
+
+Thả robot hoặc policy vào, trang đối chiếu các file với nhau trước khi robot bước bước đầu tiên. Kết quả nằm ở đầu bảng Robot.
+
+| Trang xem | Robot đứng chờ khi | Chỉ nhắc khi |
+|---|---|---|
+| Khối lượng | URDF không ghi khối lượng của phần nào và bạn cũng chưa nhập | vài phần thiếu khối lượng, hoặc quán tính vô lý |
+| Khớp | policy điều khiển những khớp mà robot không có | tên khớp chỉ gần giống, thiếu giới hạn góc hoặc mô-men |
+| Cảm biến | bản khai bắt buộc có một cảm biến mà robot không có, hoặc nhắc tới link, khớp không tồn tại | policy cần độ cao mặt đất, tốc độ thân hoặc IMU mà URDF không ghi cảm biến nào đo được |
+| Policy | policy không khớp với robot này | trang phải đoán cách đọc policy |
+
+Robot đang chờ thì bạn vẫn bấm cho chạy được, trừ khi policy hoàn toàn không chạy nổi.
+
+Khối lượng trong URDF hay là số đoán, nên ở bảng Robot có ô nhập cân nặng cả con. Cân robot thật, tính cả pin, rồi nhập vào. Trang nhân mọi khối lượng và quán tính với cùng một hệ số, còn URDF không ghi khối lượng nào thì chia theo thể tích từng phần. Các file bạn lưu ra đều mang cân nặng đã nhập.
+
+Nút "Lưu bản khai robot" ghi ra `robot_policy_manifest.json`, trong đó có tên khớp và chỗ gắn cảm biến. Sửa xong thả lại vào trang.
 
 ### Python và ROS 2
 
@@ -156,6 +174,29 @@ Chưa có công cụ độc lập nào kiểm những điểm sau:
 - `[CHƯA KIỂM CHỨNG ĐỘC LẬP]` Isaac Lab và unitree_mujoco. Hai bên đó tính va chạm theo cách khác, nên một lượt sát giới hạn có thể kết thúc khác.
 - `[CHƯA KIỂM CHỨNG ĐỘC LẬP]` Độ bám 0,8 trên các sân khô. Đây là số ước lượng, chưa ai đo tại chỗ.
 - `[CHƯA KIỂM CHỨNG ĐỘC LẬP]` Đất lún. Phần này do trang tự tính nên MuJoCo chính thức không chạy lại được, và file zip lúc đó không có cảnh.
+
+## Khối cảm biến
+
+**[Experimental / Untested]** Dành cho robot bốn chân, mỗi chân ba khớp, chưa có cảm biến lẫn policy. Trang gắn một con MPU-6050 giả lên robot, nối nó với một đoạn mã giữ thăng bằng và một dáng đi. Bấm "Tự chỉnh cho robot này" thì trang tìm bộ số hợp với robot. Sau đó trang cho xem có khối và không có khối thì robot đứng vững và đi tiếp được bao nhiêu lượt, đếm trên những lượt chưa dùng để chỉnh.
+
+Chọn đúng servo bạn có, hoặc gõ hai con số trên tờ thông số:
+
+| Servo | Tờ thông số | Dáng đi mẫu cõng được | Số lượt đứng vững, không khối và có khối |
+|---|---|---|---|
+| DS3235 | 35 kg·cm, 0,11 giây cho 60°, ở 7,4 V | tới 5,3 kg, mức nặng nhất đã thử | chưa thử |
+| DS3225 | 25 kg·cm, 0,14 giây cho 60°, ở 6,8 V | tới 4 kg | 16 và 48 trên 48, ở 4 kg |
+| MG996R | 11 kg·cm, 0,14 giây cho 60°, ở 6 V | tới 2 kg | 4 và 40 trên 48, ở 2 kg |
+
+Đây là kết quả mô phỏng của một con SpotMicro ở 2, 2,5, 3, 4 và 5,3 kg. Robot của bạn sẽ ra số khác.
+
+Thấy có ích thì tải mã Arduino. Mã điều khiển servo qua mạch PCA9685 từ ESP32, ESP32-C3 hoặc ESP8266, hoặc xuất thẳng từ chân của ESP32 thường. Nạp lần đầu, mã chỉ in góc ra màn hình, servo đứng yên cho tới khi bạn tự bật. Chúng tôi đã so mã với trang: suốt một lượt đi, góc khớp lệch dưới 0,0003 rad.
+
+Những điểm chưa kiểm được:
+
+- Mã chưa chạy trên robot thật nào.
+- Không tờ thông số nào ghi servo lệch bao nhiêu độ thì kéo hết sức. Trang lấy 2 độ, và con số servo gồng nặng hay nhẹ chủ yếu do chỗ đoán này.
+- Chưa mô phỏng servo trễ và rơ, thân rung theo động cơ, hay cú xô từ phía trước và phía sau.
+- Cân nặng bạn nhập được chia đều cho mọi phần. Thử dồn phần nặng thêm vào thân thì robot dùng MG996R vẫn đứng vững gần bằng ấy lượt, nhưng trang lại báo là khối làm hỏng dáng đi.
 
 ## Chỗ chưa tốt
 
@@ -238,6 +279,7 @@ Trang web có thêm một bước không nằm trong kho này. Nhập map xong, 
 
 Rất hoan nghênh các Pull Request nhỏ, rõ trọng tâm — ví dụ thêm cấu hình robot mới, bổ sung trình đọc cấu hình/checkpoint cho một framework policy (`site/lib/settings.js`, `site/lib/torch.js`, `site/lib/onnx.js`), sửa lỗi hoặc bổ sung kiểm thử.
 
+- Thêm gì vào bảng trên trang hoặc vào file này thì đọc [DESIGN.md](DESIGN.md) trước. File đó ghi dùng khung nào, và `node test/frames.mjs` kiểm việc đó.
 - Hãy chạy các bài kiểm thử liên quan (như `node test/words.mjs` khi sửa chữ song ngữ, `node test/server.mjs` / `node test/security_ip.mjs` khi sửa máy chủ, và `node test/robots.mjs` / `node test/policies.mjs` khi phù hợp) trước khi gửi PR.
 - Tuân thủ đúng phân vùng giấy phép trong [LICENSES.md](LICENSES.md): sửa đổi ở các tệp lõi áp dụng **MPL-2.0**, sửa đổi ở giao diện/tiện ích/build/test áp dụng **Apache-2.0**, và giữ nguyên giấy phép gốc của toàn bộ tài sản bên thứ ba cùng `site/lib/known.js`.
 - Nếu phát hiện vấn đề bảo mật hoặc quyền riêng tư, xem hướng dẫn báo cáo kín tại [SECURITY.md](SECURITY.md).

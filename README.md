@@ -60,9 +60,10 @@ The two humanoid policies were trained by their authors on flat or slightly roug
 - Load your own URDF, with legs or wheels, and its `.stl`, `.obj` or `.dae` meshes, as a folder or a zip. The page guesses motor strength, joint stiffness and a standing pose, marks what it guessed, and lets you change it.
 - Drive with W A S D, or run a policy: JavaScript written on the page, a trained network with the settings it was trained with, a Python program on your computer, or ROS 2. See "Bring your own policy".
 - Put layers around the policy: a steering layer that gives the commands, a second script for the arms, motors that are weaker or later than in training. See "The four layers".
+- Read what your files leave out before the robot moves: masses, joints, sensors the policy needs. See "The check before it runs".
 - Open the block diagram to see what your policy reads, what it gives back and what it lives on. When the robot falls, ask why. See "Why did it fall?".
 - Attach one of ten simulated sensors, from an HC-SR04 to a Hesai XT32. Fields of view, ray counts and noise follow the makers' data sheets. The numbers we had to guess are marked. On your own map they also see the objects placed on it, by the shape of each 3D model.
-- **[Experimental / Untested]** Does your robot have four legs, three joints in each, and no sensors or policy yet? Open the sensor blocks: the page puts a simulated MPU-6050 on it, looks for numbers that suit it, and shows how often it stays up and keeps walking with and without the block. Pick your servo from the list or type the two numbers of its data sheet, because a servo that is too weak cannot carry the robot, and the page says so. Weigh your robot too: the weight in a URDF is often a guess, and you can type the real one here or in the Robot panel. If the block helps, take the Arduino code home: through a PCA9685 for an ESP32, ESP32-C3 or ESP8266, or straight from the pins of a plain ESP32. The code has never run on a real robot, and its servos stay off until you switch them on.
+- **[Experimental / Untested]** Give a four-legged robot without sensors or a policy a simulated MPU-6050, see how much it helps, and take the Arduino code home. See "Sensor blocks".
 - Turn on the weather, set by hand or drawn at random from mild to extreme: rain that soaks in and stands in the hollows, wind with gusts, snow, ice and fog. Grip, soft ground, the push on the robot and the sensors change with it. Nothing was measured on these grounds: of 105 grip values, 36 have a published measurement for that kind of surface, 7 were measured with tyres and 62 are estimates.
 - Scatter synthetic rock obstacles along the path (scattered cobbles or rockfall debris, off by default) by seed, density and scale for domain randomization and stress-testing. Rocks are strictly convex meshes seated into the local slope, colliding in MuJoCo, seen by simulated sensors and `height_scan`, and separable in "Why did it fall?".
 - Download a ground and train at home in Python with MuJoCo. The package gives a policy the same numbers as the page, and reads the `policy.json` that the page saves.
@@ -105,6 +106,23 @@ The ten that do not walk: eight flat-floor networks of ANYmal, A1, Go1 and Go2 s
 - Policies that follow a recorded motion, such as a dance, are refused.
 
 Check it with your own files: `node test/policies.mjs cases.json`. The policies and robots in the table are not in this repository.
+
+### The check before it runs
+
+When you drop a robot or a policy, the page compares its files before the first step. You find the result at the top of the Robot panel.
+
+| It looks at | The robot waits when | You only get a note when |
+|---|---|---|
+| Mass | no part of the URDF has one and you typed none | some parts have none, or an inertia cannot be right |
+| Joints | the policy moves joints the robot lacks | names are only alike, or a limit or torque is missing |
+| Sensors | a manifest requires one the robot does not have, or names a link or joint it lacks | the policy needs the height of the ground, the body speed or an IMU, and the URDF names no sensor for it |
+| Policy | it does not fit this robot | the page had to guess how to read it |
+
+You can let a waiting robot run anyway, except when the policy cannot run at all.
+
+You can type the weight of the whole robot in the Robot panel, because the masses in a URDF are often guesses. Weigh it with its battery. The page multiplies every mass and inertia by the same factor, or shares the weight out by volume if the URDF has no masses. The files you save carry the weight you typed.
+
+"Save robot manifest" writes `robot_policy_manifest.json` with the joint names and the places of the sensors. Edit it and drop it back on the page.
 
 ### Python and ROS 2
 
@@ -156,6 +174,29 @@ Not checked by an independent tool yet:
 - `[NOT INDEPENDENTLY VERIFIED]` Isaac Lab and unitree_mujoco. Contact is solved differently there, so a run close to the limit can end differently.
 - `[NOT INDEPENDENTLY VERIFIED]` Grip 0.8 on these dry grounds. It is an estimate, nobody measured it on site.
 - `[NOT INDEPENDENTLY VERIFIED]` Sinking ground. The page works it out itself, so official MuJoCo cannot repeat such a run, and the zip has no scene in that case.
+
+## Sensor blocks
+
+**[Experimental / Untested]** For robots with four legs, three joints in each, and no sensors or policy yet. The page puts a simulated MPU-6050 on the robot and connects it to a small balance program and a gait. "Tune for this robot" looks for numbers that suit it. Then the page shows how often the robot stays up and keeps walking with the block and without it, on runs that were not used for tuning.
+
+Pick your servo, or type the two numbers from its data sheet:
+
+| Servo | Data sheet | Weight the sample gait carried | Runs that stay up, without and with the block |
+|---|---|---|---|
+| DS3235 | 35 kg·cm, 0.11 s for 60° at 7.4 V | up to 5.3 kg, the most we tried | not tried |
+| DS3225 | 25 kg·cm, 0.14 s for 60° at 6.8 V | up to 4 kg | 16 and 48 of 48, at 4 kg |
+| MG996R | 11 kg·cm, 0.14 s for 60° at 6 V | up to 2 kg | 4 and 40 of 48, at 2 kg |
+
+These are simulations of one SpotMicro at 2, 2.5, 3, 4 and 5.3 kg. Your robot will give other numbers.
+
+If the block helps, download the Arduino code. It drives the servos through a PCA9685 board from an ESP32, ESP32-C3 or ESP8266, or straight from the pins of a plain ESP32. After the first upload it only prints angles, and the servos stay off until you switch them on. We compared the code with the page: over a whole walk the joint angles differ by less than 0.0003 rad.
+
+Not checked yet:
+
+- The code has never run on a real robot.
+- No data sheet says how far off a servo has to be before it pulls with all it has. The page assumes 2 degrees, and how hard the servos seem to work depends mostly on that.
+- Late and loose servos, a body that shakes with its motors, and shoves from the front or behind are not simulated.
+- The page spreads a weight you typed evenly. With the extra weight in the body, the MG996R robot stayed up about as often, but the page then said that the block spoils the gait.
 
 ## Known limits
 
@@ -238,6 +279,7 @@ The site adds a step that is not in this repository. It opens after an import an
 
 Small, focused pull requests are welcome — for example, adding a new robot configuration, extending a policy framework reader (`site/lib/settings.js`, `site/lib/torch.js`, `site/lib/onnx.js`), or adding tests.
 
+- Before you add anything to a panel or to this file, read [DESIGN.md](DESIGN.md). It says which frames to use, and `node test/frames.mjs` checks them.
 - Run the relevant test scripts (such as `node test/words.mjs` for any bilingual text edits, `node test/server.mjs` / `node test/security_ip.mjs` for server changes, and `node test/robots.mjs` / `node test/policies.mjs` where applicable) before opening a PR.
 - Respect the per-file licence boundaries documented in [LICENSES.md](LICENSES.md): contributions to core files (`site/lib/*` excluding `lang.js`/`known.js`, `kit/*`, `server/app.mjs`, `server/worker.mjs`, `server/join.mjs`, `tools/surface_map.py`, `tools/weather_table.*`) are licensed under **MPL-2.0**; contributions to UI, utilities, build scripts, and tests are licensed under **Apache-2.0**; third-party assets and `site/lib/known.js` must keep their original upstream licences untouched.
 - To report a security or privacy issue privately, see [SECURITY.md](SECURITY.md).

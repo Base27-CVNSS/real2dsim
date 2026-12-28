@@ -44,6 +44,9 @@ jobs:
       - name: Bilingual text completeness
         run: node test/words.mjs
 
+      - name: New panels keep to the shared frames
+        run: node test/frames.mjs
+
       - name: Security & IP boundary checks
         run: node test/security_ip.mjs
 
