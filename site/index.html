@@ -35,35 +35,53 @@
 </head>
 <body>
 <header id="bar">
-  <h1>real2Dsim</h1>
-  <nav aria-label="What is loaded" data-vi-label="Đang dùng gì">
-    <button type="button" data-tab="robot" aria-controls="panel"><i class="pic" id="picRobot"></i><span>Robot</span><b id="isRobot" data-vi="Đang tải">Loading</b></button>
-    <button type="button" data-tab="ground" aria-controls="panel"><i class="pic" id="picGround"></i><span data-vi="Sân">Ground</span><b id="isGround" data-vi="Đang tải">Loading</b></button>
-    <button type="button" data-tab="weather" aria-controls="panel"><span data-vi="Thời tiết">Weather</span><b id="isWeather" data-vi="Khô ráo">Dry</b></button>
-    <button type="button" data-tab="obstacles" aria-controls="panel"><span data-vi="Đá cản">Obstacles</span><b id="isObs" data-vi="Không có">None</b></button>
-    <button type="button" data-tab="policy" data-min="2" aria-controls="panel"><span data-vi="Điều khiển">Controller</span><b id="isPolicy" data-vi="Dáng đi mẫu">Sample gait</b></button>
-    <button type="button" data-tab="power" data-min="2" aria-controls="panel"><span data-vi="Động cơ">Motors</span><b id="isPower" data-vi="Hoàn hảo">Perfect</b></button>
-    <button type="button" data-tab="sense" data-min="2" aria-controls="panel"><span data-vi="Cảm biến">Sensor</span><b id="isSense" data-vi="Chưa gắn">None</b></button>
-    <button type="button" data-tab="source" data-min="2" aria-controls="panel"><span data-vi="Nguồn">Source</span></button>
-    <button type="button" data-tab="get" data-min="3" aria-controls="panel"><span data-vi="Tải về">Download</span></button>
-  </nav>
-  <div id="level" role="group" aria-label="How much to show" data-vi-label="Mức hiển thị">
-    <button type="button" data-level="1"><b data-vi="Làm quen">Beginner</b><small data-vi="Chọn robot, chọn sân, bấm cho đi.">Pick a robot and a ground, press go.</small></button>
-    <button type="button" data-level="2"><b data-vi="Tìm hiểu">Intermediate</b><small data-vi="Thêm bộ điều khiển, cảm biến và lý do robot ngã.">Adds controllers, sensors and the reasons behind a fall.</small></button>
-    <button type="button" data-level="3"><b data-vi="Kỹ sư">Engineer</b><small data-vi="Đủ thông số, code, số liệu và gói tải về.">Every parameter, code, logs and the download.</small></button>
+  <div id="brand">
+    <h1>real2Dsim</h1>
+    <a id="roboconLink" href="robocon.html" aria-label="Open ABU Robocon 2027 simulator" data-vi-label="Mở sân thi Robocon 2027"><span class="mode-dot" aria-hidden="true"></span><span data-vi="Sân Robocon">Robocon 2027</span></a>
   </div>
-  <button type="button" id="help" data-tab="help" aria-controls="panel" data-vi="Hướng dẫn">Help</button>
-  <button type="button" id="tongue"><span></span><abbr></abbr></button>
+  <nav aria-label="Workspace sections" data-vi-label="Các mục chính">
+    <button type="button" data-tab="robot" aria-controls="panel"><i class="pic" id="picRobot"></i><span>Robot</span><b id="isRobot" data-vi="Đang tải">Loading</b></button>
+    <button type="button" data-tab="env" aria-controls="panel"><i class="pic" id="picGround"></i><span data-vi="Môi trường">Environment</span><b id="isEnv"><span id="isGround" data-vi="Đang tải">Loading</span><em id="isWeather"></em></b></button>
+    <button type="button" data-tab="hardware" data-min="2" aria-controls="panel"><span data-vi="Phần cứng">Hardware</span><b id="isHardware" data-vi="Mặc định">Default</b></button>
+    <button type="button" data-tab="control" data-min="3" aria-controls="panel"><span data-vi="Điều khiển">Control</span><b id="isControl" data-vi="Dáng đi mẫu">Sample gait</b></button>
+  </nav>
+  <div id="barRight">
+    <div id="level">
+      <button type="button" id="levelBtn" aria-haspopup="menu" aria-expanded="false" aria-label="Experience level" data-vi-label="Chế độ hiển thị"><b id="levelNow" data-vi="Làm quen">Beginner</b></button>
+      <div id="levelMenu" role="menu" aria-label="How much to show" data-vi-label="Mức hiển thị" hidden>
+        <button type="button" role="menuitemradio" data-level="1" aria-checked="true"><b data-vi="Làm quen">Beginner</b><small data-vi="Chọn robot, chọn sân, bấm cho đi.">Pick a robot and a ground, press go.</small></button>
+        <button type="button" role="menuitemradio" data-level="2" aria-checked="false"><b data-vi="Tìm hiểu">Intermediate</b><small data-vi="Thêm phần cứng, cảm biến và lý do robot ngã.">Adds hardware, sensors and the reasons behind a fall.</small></button>
+        <button type="button" role="menuitemradio" data-level="3" aria-checked="false"><b data-vi="Kỹ sư">Engineer</b><small data-vi="Đủ bộ điều khiển, chẩn đoán, code và xuất/tải.">Adds controllers, diagnostics, code and export/download.</small></button>
+      </div>
+    </div>
+    <button type="button" id="exportBtn" data-modal="export" data-min="3" data-vi="Xuất / Tải">Export</button>
+    <button type="button" id="help" data-modal="help" data-vi="Hướng dẫn">Help</button>
+    <button type="button" id="tongue"><span></span><abbr></abbr></button>
+  </div>
 </header>
+<aside id="bannerBar" aria-label="Announcement" data-vi-label="Thông báo" hidden></aside>
 
 <main id="stage" aria-label="3D view" data-vi-label="Khung nhìn 3D">
   <canvas id="view" aria-label="The ground and the robot in 3D. Drag to turn, scroll to zoom." data-vi-label="Sân và robot dạng 3D. Kéo để xoay, cuộn để phóng to."></canvas>
-  <section id="eye" aria-label="Sensor readings" data-vi-label="Số đo của cảm biến" hidden>
-    <b id="eyeName"></b>
-    <canvas id="eyePic" aria-label="Depth image" data-vi-label="Ảnh độ sâu" hidden></canvas>
-    <p id="eyeScale" hidden><span>0 m</span><i></i><span id="eyeFar"></span></p>
-    <p id="eyeText"></p>
-  </section>
+  <div id="stageLeft">
+    <section id="setupHud" data-min="2" aria-label="Current setup summary" data-vi-label="Tóm tắt cấu hình đang dùng">
+      <div id="hudHead">
+        <button type="button" id="hudToggle" aria-expanded="true" aria-label="Collapse or expand setup summary" data-vi-label="Thu gọn hoặc mở rộng tóm tắt cấu hình"><span id="hudLine"></span></button>
+        <span id="hudDirty" hidden><i class="dirty-dot" aria-hidden="true"></i><span data-vi="Chưa lưu">Unsaved</span></span>
+      </div>
+      <div id="hudActions">
+        <button type="button" id="saveSetupBtn" data-vi="Lưu cấu hình">Save setup</button>
+        <span id="hudBomSlot"><button type="button" id="bomBtn" data-modal="bom" data-vi="Xuất linh kiện">Export BOM</button></span>
+        <button type="button" id="resetSetupBtn" data-vi="Đặt lại mặc định">Reset default</button>
+      </div>
+    </section>
+    <section id="eye" aria-label="Sensor readings" data-vi-label="Số đo của cảm biến" hidden>
+      <b id="eyeName"></b>
+      <canvas id="eyePic" aria-label="Depth image" data-vi-label="Ảnh độ sâu" hidden></canvas>
+      <p id="eyeScale" hidden><span>0 m</span><i></i><span id="eyeFar"></span></p>
+      <p id="eyeText"></p>
+    </section>
+  </div>
   <p id="air" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4M5 11l7-7 7 7"/></svg><span id="airText"></span></p>
   <button type="button" id="filmGo" data-vi="So với video gốc" hidden>Compare with the video</button>
   <section id="film" aria-label="The original video over the 3D ground" data-vi-label="Video gốc chồng lên sân 3D" hidden>
@@ -76,6 +94,7 @@
     </div>
   </section>
   <button type="button" id="mapGo" data-tab="map" aria-controls="panel" data-vi="Sơ đồ khối">Block diagram</button>
+  <div id="preWarn" role="alert" hidden><span id="preWarnText"></span><button type="button" id="preWarnGo" data-vi="Mở Pin &amp; Dây">Open Power &amp; Wire</button></div>
   <p id="ghost" role="status" hidden><span id="ghostText"></span><button type="button" id="ghostOff" data-vi="Tắt bóng mờ">Hide ghosts</button></p>
   <div id="load" role="status"><p id="loadText" data-vi="Đang tải sân">Loading the ground</p><i><b id="loadBar"></b></i></div>
   <div id="hint" role="status" hidden></div>
@@ -114,8 +133,11 @@
 
 <aside id="panel" aria-labelledby="title" hidden>
   <div id="head"><h2 id="title" tabindex="-1"></h2><button type="button" id="close" aria-label="Close the panel" data-vi-label="Đóng bảng"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button></div>
+  <div id="subhead" hidden></div>
   <div id="body"></div>
 </aside>
+
+<div id="modalRoot" class="modal-back" hidden></div>
 
 <input type="file" id="files" aria-label="Robot, policy or map files" data-vi-label="File robot, policy hoặc map" multiple hidden><input type="file" id="folder" aria-label="Robot, policy or map folder" data-vi-label="Thư mục robot, policy hoặc map" webkitdirectory hidden>
 <div id="over" hidden><p data-vi="Thả file robot hoặc policy vào đây">Drop your robot or policy files here</p></div>

@@ -16,6 +16,7 @@ import numpy as np
 
 # HIGH: how far up a foot is looked at. MOST: patches per foot, each looked at in SUB x SUB places. RIM: steps round the wheel within ARC to both sides of its lowest point. LINE: how far apart its lines lie across the tyre
 ROUND, HIGH, FINE, MOST, SUB, NEAR, ARC, RIM, LINE = 32, 0.06, 0.01, 400, 3, 0.02, 1.3, 128, 0.02
+THIN = 0.005  # a shin of plastic can end 7 mm above the ball it stands on
 WIDE = 0.0355  # how far round each point of its rim a wheel cuts at least, m. That of cells of 2.5 cm: with less, the bank ahead of the wheel would hold it harder the finer the map is
 
 
@@ -188,6 +189,42 @@ def soles(m, d, robot):
     d.qpos[:] = was
     mujoco.mj_kinematics(m, d)
     return out
+
+
+def rubber(m, d, robot):
+    """Which shapes carry rubber: the tyres, and of every leg what reaches down to the sole in the usual pose. All the rest is hard plastic or metal.
+    One bool per shape of the model; None when robot.json names neither foot nor wheel, then nobody can tell."""
+    was, out, firm = d.qpos.copy(), np.zeros(m.ngeom, bool), []
+    for b in range(m.nbody):
+        while b > 0 and not m.body_jntnum[b]:
+            b = int(m.body_parentid[b])
+        firm.append(b)
+    body = lambda name: int(m.joint(name).bodyid[0])
+    of = lambda b: [i for i in range(m.ngeom) if m.geom_contype[i] and m.geom_bodyid[i] > 0 and firm[m.geom_bodyid[i]] == b]
+    for w in robot.get("wheels") or []:
+        g = next((i for i in of(body(w["joint"])) if m.geom_type[i] == mujoco.mjtGeom.mjGEOM_ELLIPSOID), None)
+        if g is not None:
+            out[g] = True
+    d.qpos[:] = 0
+    d.qpos[3] = 1
+    d.qpos[7:7 + len(robot["joints"])] = [j["stand"] for j in robot["joints"]]
+    mujoco.mj_kinematics(m, d)
+    low = lambda i: float((d.geom_xpos[i, 2] + skin(m, i).reshape(-1, 3) @ d.geom_xmat[i].reshape(3, 3)[2]).min(initial=1e9))
+    for f in [] if "wheels" in robot else robot.get("feet", []):
+        b = body(f["joint"])
+        for c in range(b + 1, m.nbody):
+            if m.body_jntnum[c] and firm[m.body_parentid[c]] == b:
+                b = c
+        have = []
+        while b > 1:
+            have += [(i, low(i)) for i in of(b)]
+            b = firm[m.body_parentid[b]]
+        z = min((h for _, h in have), default=0)
+        for i, h in have:
+            out[i] |= h <= z + (THIN if robot.get("kind", "quad") == "quad" else NEAR)
+    d.qpos[:] = was
+    mujoco.mj_kinematics(m, d)
+    return out if out.any() else None
 
 
 def turn(q, v):

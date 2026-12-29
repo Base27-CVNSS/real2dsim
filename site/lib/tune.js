@@ -46,7 +46,7 @@ export function luck(a, n, b, m) { const L = [0]; for (let i = 1; i <= n + m; i+
 const mid = a => { const s = [...a].sort((x, y) => x - y); return s.length % 2 ? s[s.length >> 1] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; }, mean = a => a.reduce((s, v) => s + v, 0) / a.length;
 const good = (r, far) => !r.fell && r.way >= RULE.half * far, seeds = (from, n) => Array.from({ length: n }, (_, i) => from + i);
 /** Runs that decide are never the ones that were searched on. */
-const BASE = k => 20000 * k, FIND = 1, SEEK = 101, LAST = 1001, JUDGE = 10001, HAND = 15001, GEN = [48, 24, 24, 18], KEEP = 6;
+const BASE = k => 20000 * k, FIND = 1, SEEK = 101, LAST = 1001, DUEL = 5001, JUDGE = 10001, HAND = 15001, GEN = [48, 24, 24, 18], KEEP = 6;
 
 /** What the robot does with the gait alone, and how hard a shove and how steep a slope it takes to make that difficult: about a third to a half of the runs go well. ask(job) gives a promise of one run. */
 export async function measure(ask, o = {}) {
@@ -70,7 +70,7 @@ export function judge({ off, on }) {
   return { p, lost, kind: on.plain.fell > off.plain.fell || !(w >= RULE.walk[0] && w <= RULE.walk[1]) ? 'spoils' : p < RULE.p ? lost.length ? 'mixed' : 'helps' : back < .05 ? 'worse' : a - b >= 3 ? 'maybe' : 'same' };
 }
 
-/** Looks for numbers that suit this robot. o: { round, how, tell }. Gives { m, block, tried, result }. Everything is drawn by a fixed rule, so the same robot gives the same answer. */
+/** Looks for numbers that suit this robot. o: { round, how, tell, start: the numbers it has now, first: where the search begins }. The best new ones have to beat those on runs neither has seen, or the robot keeps what it has. Gives { m, block, kept, duel: { was, now, of } good runs, tried, result }. Everything is drawn by a fixed rule, so the same robot gives the same answer. */
 export async function tune(ask, o = {}) {
   const round = o.round ?? 0, at = BASE(round), rnd = new Rnd(Math.imul(4711 + round, 2654435769)), tell = q => o.tell?.(q); for (let i = 0; i < 8; i++) rnd.u(); tell({ stage: 'measure' }); const m = await measure(ask, o); if (!m.ok) return { m };
   const K = Object.keys(RANGE), dress = b => ({ on: 1, lim: FIRST.lim, ...Object.fromEntries(K.map(k => [k, +Math.min(RANGE[k][1], Math.max(RANGE[k][0], b[k])).toFixed(3)])) }), wide = k => RANGE[k][1] - RANGE[k][0], all = GEN.reduce((a, b) => a + b, 0); let done = 0, pool = [];
@@ -78,9 +78,13 @@ export async function tune(ask, o = {}) {
   const plain = (block, from, n) => Promise.all(seeds(from, n).map(seed => ask({ id: 0, task: 'push', seed, block, how: o.how }))), hard = async (block, from, a, b) => (await Promise.all([...seeds(from, a).map((seed, i) => ask({ id: 0, task: 'push', kick: m.kick * [1, .8, 1.25][i % 3], seed, block, how: o.how })), ...seeds(from, b).map(seed => ask({ id: m.deg, task: 'slope', deg: m.deg, seed, block, how: o.how }))])).map(part); // shoves of three strengths tell more about a block than one
   const look = async block => { const Z = await plain(block, at + SEEK, 2), c = { block, f: -1 }; if (walks(Z)) { c.R = await hard(block, at + SEEK, 3, 2); c.f = mean(c.R); } tell({ stage: 'seek', done: ++done, of: all }); return c; }, more = async c => { if (c.R.length < 6) { c.R = [...c.R, ...await hard(c.block, at + SEEK + 3, 6, 5)]; c.f = mean(c.R); } return c; };
   for (const [g, n] of GEN.entries()) { // wide first, then around the best few, closer every time
-    const near = pool.slice(0, KEEP), list = Array.from({ length: n }, (_, i) => { if (!near.length) return dress(i ? Object.fromEntries(K.map(k => [k, RANGE[k][0] + wide(k) * rnd.u()])) : FIRST); const a = near[Math.floor(rnd.u() * near.length)].block, b = near[Math.floor(rnd.u() * near.length)].block; return dress(Object.fromEntries(K.map(k => [k, (rnd.u() < .5 ? a : b)[k] + wide(k) * [0, .2, .12, .08][g] * (2 * rnd.u() - 1)]))); });
+    const near = pool.slice(0, KEEP), list = Array.from({ length: n }, (_, i) => { if (!near.length) return dress(i ? Object.fromEntries(K.map(k => [k, RANGE[k][0] + wide(k) * rnd.u()])) : o.first ?? FIRST); const a = near[Math.floor(rnd.u() * near.length)].block, b = near[Math.floor(rnd.u() * near.length)].block; return dress(Object.fromEntries(K.map(k => [k, (rnd.u() < .5 ? a : b)[k] + wide(k) * [0, .2, .12, .08][g] * (2 * rnd.u() - 1)]))); });
     const first = (await Promise.all(list.map(look))).filter(c => c.f >= 0).sort((a, b) => b.f - a.f); pool = [...pool, ...await Promise.all(first.slice(0, Math.ceil(n / 3)).map(more))].sort((a, b) => b.f - a.f); // only the better third is looked at closely
   }
   if (!pool.length) return { m, tried: done, block: null }; tell({ stage: 'pick' }); const last = await Promise.all(pool.slice(0, KEEP).map(async c => { const [Z, R] = await Promise.all([plain(c.block, at + LAST, 6), hard(c.block, at + LAST, 18, 14)]); return { block: c.block, f: walks(Z) ? mean(R) : -1 }; })); last.sort((a, b) => b.f - a.f); // the best few once more on other runs: the winner of a search is often just lucky
-  const block = last[0].block; tell({ stage: 'judge', block }); return { m, block, tried: done, result: await compare(ask, m, block, { ...o, tell: q => tell({ stage: 'judge', ...q }) }) };
+  const start = dress(o.start ?? FIRST), fresh = last[0].block, same = JSON.stringify(start) === JSON.stringify(fresh); let duel = null; if (!same) {
+    let n = 0; const of = 2 * (COUNT.push + COUNT.slope + COUNT.plain), say = q => { tell({ stage: 'duel', done: ++n, of }); return q; }, run = (block, k, seed) => ask({ id: k === 'slope' ? m.deg : 0, task: k === 'slope' ? 'slope' : 'push', kick: k === 'push' ? m.kick : 0, deg: m.deg, seed, block, how: o.how }).then(say), score = async block => { const [Z, P, H] = await Promise.all(['plain', 'push', 'slope'].map(k => Promise.all(seeds(at + DUEL, COUNT[k]).map(seed => run(block, k, seed))))); const w = mid(Z.map(r => r.way)) / m.far; return { ok: Z.every(r => !r.fell) && w >= RULE.walk[0] && w <= RULE.walk[1], n: [...P, ...H].filter(r => good(r, m.far)).length }; };
+    const [was, now] = await Promise.all([score(start), score(fresh)]); duel = { was: was.n, now: now.n, of: COUNT.push + COUNT.slope, better: now.ok === was.ok ? now.n > was.n : now.ok }; // a block that keeps the robot from walking normally, by the same rule as the verdict, loses whatever else it gains
+  }
+  const kept = !duel?.better, block = kept ? start : fresh; tell({ stage: 'judge', block }); return { m, block, kept, duel, tried: done, result: await compare(ask, m, block, { ...o, tell: q => tell({ stage: 'judge', ...q }) }) };
 }

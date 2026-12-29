@@ -28,7 +28,10 @@
 </head>
 <body>
 <header id="bar">
-  <h1><a href="./">real2Dsim</a> <span>Robocon</span></h1>
+  <div id="brand">
+    <h1><a href="./">real2Dsim</a> <span>Robocon</span></h1>
+    <a id="mainLink" href="./" data-vi="Sân thật">Real ground</a>
+  </div>
   <nav aria-label="What is loaded" data-vi-label="Đang dùng gì">
     <button type="button" data-tab="robot" aria-controls="panel"><span>Robot</span><b id="isRobot" data-vi="Đang tải">Loading</b></button>
     <button type="button" data-tab="power" aria-controls="panel"><span data-vi="Động cơ">Motors</span><b id="isPower">M3508</b></button>
@@ -41,7 +44,66 @@
 
 <main id="stage" aria-label="3D view" data-vi-label="Khung nhìn 3D">
   <canvas id="view" aria-label="The field and the robot in 3D. Drag to turn, scroll to zoom." data-vi-label="Sân và robot dạng 3D. Kéo để xoay, cuộn để phóng to."></canvas>
-  <button type="button" id="whole" data-vi="Xem cả sân">Whole field</button>
+  <div id="camBar" role="group" aria-label="Camera and controller" data-vi-label="Góc nhìn và tay cầm">
+    <div id="camRow">
+      <div id="camModes" class="cam-seg" role="group" aria-label="Camera view" data-vi-label="Chế độ góc nhìn">
+        <button type="button" data-cam="driver" aria-pressed="false" data-vi="Người lái">Driver POV</button>
+        <button type="button" data-cam="fpv" aria-pressed="false" data-vi="Góc robot">Robot FPV</button>
+        <button type="button" data-cam="follow" aria-pressed="true" data-vi="Theo xe">Chase</button>
+        <button type="button" id="whole" data-cam="whole" aria-pressed="false" data-vi="Cả sân">Whole field</button>
+      </div>
+      <button type="button" id="steerBtn" aria-pressed="false" data-vi="Theo đầu xe">Robot-centric</button>
+      <button type="button" id="padBtn" data-tab="pad" aria-controls="panel" aria-expanded="false"><i class="pad-dot" aria-hidden="true"></i><span data-vi="Tay cầm">Gamepad</span></button>
+    </div>
+    <div id="driverBar" hidden>
+      <button type="button" id="drvAuto" aria-pressed="true" data-vi="Tự theo biên">Auto-pace</button>
+      <div class="cam-seg cam-spots" role="group" aria-label="Quick driver standpoints" data-vi-label="Điểm đứng nhanh dọc biên">
+        <button type="button" data-spot="1" aria-pressed="false" data-vi="1 · Kho">1 · Storage</button>
+        <button type="button" data-spot="2" aria-pressed="false" data-vi="2 · Giữa">2 · Mid</button>
+        <button type="button" data-spot="3" aria-pressed="false" data-vi="3 · Dốc">3 · Ramp</button>
+      </div>
+      <button type="button" id="drvGear" aria-expanded="false" aria-controls="driverPop" aria-label="Driver camera settings" data-vi-label="Cài đặt góc nhìn người lái"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+    </div>
+    <div id="driverPop" hidden>
+      <label class="cam-ctl"><span data-vi="Dọc biên">Along fence</span><input type="range" aria-label="Walk along the outer fence" data-vi-label="Di chuyển dọc biên sân" id="drvPos" min="0" max="1" step="0.005" value="0.38"><output id="drvPosOut"></output></label>
+      <label class="cam-ctl"><span data-vi="Tầm mắt">Eye</span><input type="range" aria-label="Driver eye height" data-vi-label="Chiều cao tầm mắt người lái" id="drvEye" min="1.55" max="1.85" step="0.05" value="1.65"><output id="drvEyeOut">1.65 m</output></label>
+      <span class="cam-badge" id="drvTag"></span>
+    </div>
+  </div>
+  <div id="diagHud" role="region" aria-label="Live physics diagnostics" data-vi-label="Chẩn đoán vật lý trực tiếp" hidden>
+    <button type="button" id="diagToggle" aria-expanded="true" aria-controls="diagBody">
+      <i class="diag-dot" id="diagDot" aria-hidden="true"></i>
+      <span data-vi="Chẩn đoán">Diagnostics</span>
+      <b id="diagBrief" data-vi="Cân bằng">Balanced</b>
+      <svg class="diag-chev" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>
+    </button>
+    <div id="diagBody">
+      <div class="diag-grid">
+        <div class="diag-com">
+          <svg id="comSvg" viewBox="-46 -52 92 104" aria-label="Center of mass inside wheelbase" data-vi-label="Điểm chiếu trọng tâm trong khung 4 bánh">
+            <polygon class="com-front" points="0,-48 -6,-39 6,-39"/>
+            <rect class="com-wheel" x="-38" y="-34" width="9" height="18" rx="2"/>
+            <rect class="com-wheel" x="29" y="-34" width="9" height="18" rx="2"/>
+            <rect class="com-wheel" x="-38" y="16" width="9" height="18" rx="2"/>
+            <rect class="com-wheel" x="29" y="16" width="9" height="18" rx="2"/>
+            <rect class="com-box" x="-28" y="-30" width="56" height="60" rx="4"/>
+            <line class="com-ax" x1="-26" y1="0" x2="26" y2="0"/>
+            <line class="com-ax" x1="0" y1="-28" x2="0" y2="28"/>
+            <circle id="comDot" class="com-dot" cx="0" cy="0" r="6"/>
+          </svg>
+          <span class="diag-sub">CoM</span>
+        </div>
+        <div class="diag-bars">
+          <div class="diag-row"><span data-vi="Tải nâng">Lift load</span><b id="dLiftVal">0%</b></div>
+          <div class="diag-track"><i id="dLiftBar"></i></div>
+          <div class="diag-row"><span data-vi="Trượt bánh">Wheel slip</span><b id="dSlipVal">0%</b></div>
+          <div class="diag-track"><i id="dSlipBar"></i></div>
+          <div class="diag-row"><span data-vi="Nhiệt · Áp">Temp · V</span><b id="dPwrVal">25°C · 25.2 V</b></div>
+        </div>
+      </div>
+      <p id="diagCause" class="diag-cause"></p>
+    </div>
+  </div>
   <div id="load" role="status"><p id="loadText" data-vi="Đang dựng sân">Building the field</p><i><b id="loadBar"></b></i></div>
   <div id="hint" role="status" hidden></div>
 </main>
@@ -55,14 +117,15 @@
   <div id="meter">
     <dl>
       <div><dt data-vi="Điểm">Points</dt><dd><span id="mPoints">0</span></dd></div>
+      <div id="mRivalBox"><dt data-vi="Đội bạn">Rival</dt><dd><span id="mRival">0</span></dd></div>
       <div><dt data-vi="Đã giao">Delivered</dt><dd><span id="mBlocks">0</span></dd></div>
       <div><dt data-vi="Còn lại">Time left</dt><dd><span id="mTime">3:00</span></dd></div>
     </dl>
   </div>
   <div id="hands" role="group" aria-label="Lift and gripper" data-vi-label="Cột nâng và càng kẹp">
-    <button type="button" data-jog="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span data-vi="Nâng">Lift</span><kbd>R</kbd></button>
-    <button type="button" data-jog="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span data-vi="Hạ">Lower</span><kbd>F</kbd></button>
-    <button type="button" id="grip" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14M19 5v14M9 9h6v6H9z"/></svg><span data-vi="Kẹp">Grip</span><kbd>G</kbd></button>
+    <button type="button" id="liftUp" data-jog="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span data-vi="Nâng">Lift</span><small id="liftVal" class="hand-val"></small><kbd>↑</kbd></button>
+    <button type="button" id="liftDown" data-jog="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span data-vi="Hạ">Lower</span><kbd>↓</kbd></button>
+    <button type="button" id="grip" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14M19 5v14M9 9h6v6H9z"/></svg><span id="gripText" data-vi="Kẹp">Grip</span><small id="gripVal" class="hand-val"></small><kbd>Space</kbd></button>
   </div>
   <div id="pad" role="application" aria-label="Drive stick: up to go forward, down to go back, sideways to turn" data-vi-label="Cần lái: đẩy lên để tiến, kéo xuống để lùi, gạt ngang để quay"><span data-key="W" data-vi="tiến">go</span><span data-key="S" data-vi="lùi">back</span><span data-key="A" data-vi="trái">left</span><span data-key="D" data-vi="phải">right</span><i id="knob"></i></div>
 </section>

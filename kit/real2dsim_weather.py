@@ -276,7 +276,7 @@ def line(p, x):
 
 
 class Wet:
-    """The ground as the weather leaves it: film and pond (water in mm and m), mu (friction), raise (snow or ice on top, m), sat (0 dry .. 1 soaked) per surface."""
+    """The ground as the weather leaves it: film and pond (water in mm and m), mu (friction of rubber), shell (friction of hard plastic or metal), raise (snow or ice on top, m), sat (0 dry .. 1 soaked) per surface."""
 
     def __init__(self, z, state, cls, cell, x0, y0, boxes=(), keep=None):  # z in m, rows along y
         self.z, self.state, self.cls, self.cell, self.x0, self.y0, self.boxes = np.asarray(z, float), np.asarray(state) > 0, np.asarray(cls, np.uint8), cell, x0, y0, list(boxes)
@@ -347,12 +347,14 @@ class Wet:
             up[known] = white / 100
         elif ice:
             up = np.where(known, pond, 0)
-        mu, icy = np.full(B.N, T["dry"], float), np.zeros(B.N, bool)
+        mu, icy, shell = np.full(B.N, T["dry"], float), np.zeros(B.N, bool), np.full(B.N, T["dry"], float)
         for i, c in enumerate(have):
             k = known & (slot == i)
-            mu[k], icy[k] = self.grip(c, film[k] + 1000 * pond[k])
+            mm = film[k] + 1000 * pond[k]
+            mu[k], icy[k] = self.grip(c, mm)
+            shell[k] = np.minimum(mu[k], self.hard(c, mm, icy[k]))
         shape = (self.ny, self.nx)
-        self.film, self.pond, self.raise_, self.mu, self.icy = (a.reshape(shape) for a in (film, pond, up, mu, icy))
+        self.film, self.pond, self.raise_, self.mu, self.icy, self.shell = (a.reshape(shape) for a in (film, pond, up, mu, icy, shell))
         n = [int((known & (slot == i)).sum()) for i in range(len(have))]
         self.balance = dict(rain=P * hours * B.known, soaked=drunk + sum(a * s["took"] for a, s in zip(n, S)), film=sum(a * s["held"] for a, s in zip(n, S)), pond=float(V.sum()), ran=lost)
         return self
@@ -376,6 +378,18 @@ class Wet:
         soil = name in T["soils"]
         base = line([[0.3, dry], [0.6, v("damp")], [0.95, v("wet")]], self.sat[c]) if soil else dry
         return np.interp(np.log(np.maximum(mm, 1e-9)), np.log(K), [base, base if soil else v("damp"), v("wet"), v("flooded")]), no
+
+    def hard(self, c, mm, iced):
+        """Friction of a part of hard plastic or metal over the same water: trunk, legs, arms. It never holds better than a sliding rubber foot there, and no better at rest than sliding."""
+        T, w, name = TABLE, self.w, CLASSES[c]
+        q, on, g = T["shell"], "hard" if name in T["shell"]["hard"] else "loose", w["grip"]
+        v = lambda p: p[0] + 2 * g * (p[1] - p[0]) if g < 0.5 else p[1] + (2 * g - 1) * (p[2] - p[1])
+        if self.white > 0.2:
+            return np.full(mm.shape, v(q["snow"]))
+        dry = np.full(mm.shape, v(q["dry"][on]))
+        if w["temp"] > 0:
+            return dry
+        return np.where(iced, v(q["ice"]), np.where((mm > T["film"]["smooth" if name in T["smooth"] else "rough"][0]) | bool(w["frost"]), v(q["frost"][on]), dry))
 
     def at(self, x, y):
         return min(self.ny - 1, max(0, int((y - self.y0) // self.cell))), min(self.nx - 1, max(0, int((x - self.x0) // self.cell)))
@@ -629,10 +643,11 @@ class Weather:
     """All of it on one MuJoCo model. Works on any model whose ground and blocks belong to the world body and whose robot has a free joint first."""
     EVERY = 5
 
-    def __init__(self, m, d, wet, z, box, leg, kind, soil=None):  # z: heights with the snow on top
+    def __init__(self, m, d, wet, z, box, leg, kind, soil=None, rubber=None):  # z: heights with the snow on top. rubber: one bool per shape, see rubber() in real2dsim_soles.py. None: every part of the robot is rubber
         self.m, self.d, self.wet, self.z, self.robot, self.soil = m, d, wet, z, (box, leg, kind), soil
         own = m.geom_bodyid > 0
         self.own = np.nonzero(own)[0]
+        self.sole = np.ones(len(self.own), bool) if rubber is None else np.asarray(rubber, bool)[self.own]
         self.root = int(m.jnt_bodyid[0])
         m.geom_friction[~own, 0] = 0.01  # MuJoCo takes the larger friction of two things that touch: the ground steps back, the robot's parts carry the value of the cell they are over
         self.set()
@@ -652,12 +667,12 @@ class Weather:
         self.feel()
 
     def feel(self):
-        """Friction of every part from the cell it is over. On ice a part that rests holds better than one that slides: it lets go above 15 cm/s and holds again below 5."""
+        """Friction of every part from the cell it is over: rubber for soles and tyres, hard plastic or metal for the rest. On ice a sole that rests holds better than one that slides: it lets go above 15 cm/s and holds again below 5."""
         w, p = self.wet, self.d.geom_xpos[self.own]
         i = np.clip(np.floor((p[:, 0] - w.x0) / w.cell).astype(int), 0, w.nx - 1)
         j = np.clip(np.floor((p[:, 1] - w.y0) / w.cell).astype(int), 0, w.ny - 1)
-        mu = w.mu[j, i]
-        on = w.icy[j, i]
+        mu = np.where(self.sole, w.mu[j, i], w.shell[j, i])
+        on = w.icy[j, i] & self.sole
         if on.any():
             v = np.hypot(*(p[:, :2] - self.was).T) / (self.m.opt.timestep * self.EVERY)
             self.slid = np.where(on & (v > 0.15), True, np.where(on & (v < 0.05), False, self.slid))

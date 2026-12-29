@@ -1,0 +1,48 @@
+{
+  "top": [
+    1.5,
+    0,
+    2.5
+  ],
+  "visuals": {
+    "base_link": {
+      "glb": "meshes/chassis.glb"
+    },
+    "front_left_wheel": {
+      "glb": "meshes/wheel.glb"
+    },
+    "front_right_wheel": {
+      "glb": "meshes/wheel.glb",
+      "rpy": [
+        0,
+        0,
+        3.141593
+      ]
+    },
+    "back_left_wheel": {
+      "glb": "meshes/wheel.glb",
+      "rpy": [
+        0,
+        0,
+        3.141593
+      ]
+    },
+    "back_right_wheel": {
+      "glb": "meshes/wheel.glb"
+    },
+    "mast": {
+      "glb": "meshes/mast.glb"
+    },
+    "left_finger": {
+      "glb": "meshes/finger.glb"
+    },
+    "right_finger": {
+      "glb": "meshes/finger.glb",
+      "rpy": [
+        3.141593,
+        0,
+        0
+      ]
+    }
+  }
+}

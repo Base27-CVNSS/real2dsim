@@ -12,8 +12,8 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-// The Robocon 2027 field: its sizes against the rules, a sample transporter that brings blocks, and the cases that must not score.   node test/robocon.mjs [field|rig|run|edges|slip|floor|drop|physics|calm|pack|mirror]
-import fs from 'node:fs'; import { engine } from './walk.mjs'; import { parseURDF, analyse } from '../site/lib/robot.js'; import { field, things, inside } from '../site/lib/field.js'; import { Match } from '../site/lib/match.js'; import { Pilot } from '../site/lib/pilot.js'; import { NEW, readRig, rigURDF, hands, extent, plan } from '../site/lib/rig.js'; import { openPack } from '../site/lib/loose.js'; import { fit, sums } from '../site/lib/power.js'; import { PARTS } from '../site/lib/electric.js'; import { setLang } from '../site/lib/lang.js'; setLang('en');
+// The Robocon 2027 field: its sizes against the rules, a sample transporter that brings blocks, and the cases that must not score.   node test/robocon.mjs [field|rig|run|edges|slip|floor|drop|physics|calm|pack|mirror|rival|builds|faults]
+import fs from 'node:fs'; import { engine } from './walk.mjs'; import { parseURDF, readMesh, analyse } from '../site/lib/robot.js'; import { field, things, inside } from '../site/lib/field.js'; import { Match } from '../site/lib/match.js'; import { Pilot } from '../site/lib/pilot.js'; import { NEW, readRig, rigURDF, hands, extent, plan } from '../site/lib/rig.js'; import { openPack } from '../site/lib/loose.js'; import { fit, sums } from '../site/lib/power.js'; import { PARTS } from '../site/lib/electric.js'; import { applyBuild, applyTradeoff, detectBuild } from '../site/lib/builds.js'; import { setLang } from '../site/lib/lang.js'; setLang('en');
 const F = JSON.parse(fs.readFileSync(new URL('../site/data/robocon_2027.json', import.meta.url))), only = process.argv[2]; let bad = 0; const say = (name, ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${more === '' ? '' : `: ${more}`}`); }, near = (a, b, e = 1e-9) => Math.abs(a - b) <= e, mj = await engine();
 const make = (rig = {}, o = {}) => { const R = readRig({ ...NEW(), ...rig }), m = new Match(mj, F, parseURDF(rigURDF(R)), { pad: R.pad, top: [R.speed, 0, 2.5], ...o }); return { m, R, s: m.sim, p: most => new Pilot(m, R, most) }; }, go = (m, p, T) => { while (m.sim.t < T && !p.end) { for (let i = 0; i < 10; i++) m.step(); p.tick(); } }, still = (m, T) => { const t = m.sim.t; while (m.sim.t < t + T) m.step(); };
 const parts = {
@@ -73,6 +73,146 @@ const parts = {
     const xml = '<mujoco model="desk"><compiler angle="radian"/><asset><mesh name="cup" file="parts/cup.obj"/></asset><worldbody><light pos="0 0 3"/><geom name="ground" type="plane" size="5 5 .1"/><body name="table"><geom type="box" size=".3 .3 .02" pos="0 0 .4"/></body><body name="cup" pos="0 0 .5"><freejoint/><geom type="mesh" mesh="cup" contype="0" conaffinity="0"/><geom type="box" size=".04 .04 .05" group="3" mass=".2"/></body></worldbody></mujoco>', obj = 'v -.04 -.04 -.05\nv .04 -.04 -.05\nv 0 .04 -.05\nv 0 0 .05\nf 1 3 2\nf 1 2 4\nf 2 3 4\nf 3 1 4\n', file = (path, t) => ({ name: path.split('/').pop(), path, file: { text: async () => t, arrayBuffer: async () => new TextEncoder().encode(t).buffer } });
     const pack = await openPack([file('desk/model.xml', xml), file('desk/parts/cup.obj', obj)]), { m, p } = make({}, { packs: [{ pack, at: [1.6, 4.2], yaw: 1 }] }), n = m.shapes().filter(o => m.things.every(t => t.body !== o.body) && o.body > m.who.top + 6); still(m, 1); const b = m.who.free.at(-1), z = m.sim.d.qpos[b.q + 2]; say('a pack is hung into the scene and rests on its own table', m.who.free.length === m.things.length + 2 && near(z, .47, .004), `cup at ${z.toFixed(3)} m`); { const P = m.poses(), at = b => { for (let i = 0; i < P.length; i += 8) if (P[i] === b) return P.slice(i + 1, i + 4); return null; }, seen = m.shapes().filter(o => o.body); say('every body that is drawn has its place, also a table that stands still', seen.every(o => at(o.body)) && seen.some(o => m.who.of[o.body] === -1 && near(at(o.body)[0], 1.6, 1e-5) && near(at(o.body)[1], 4.2, 1e-5))); } say('its mesh can be drawn', n.some(o => o.mesh?.v.length === 12)); const P = p(1); go(m, P, 35); say('the job still works with it on the field', m.points === 5, `${P.end}, ${m.points}`); m.free();
     for (const [name, L] of [['a missing file', [file('a/model.xml', xml)]], ['a path out of the pack', [file('a/model.xml', xml.replace('parts/cup.obj', '../../x.obj'))]], ['no model at all', [file('a/readme.txt', 'x')]]]) say(`${name} is refused in plain words`, await openPack(L).then(() => false, e => /pack|file/i.test(e.message)));
+  },
+  rival() { // autonomous opponent TR on the opposite half: delivers real opponent blocks and scores rivalPoints without breaking player scoring
+    const { m } = make({}, { rival: 'hard' });
+    m.start();
+    still(m, 34);
+    const rvEv = m.events.filter(e => e.kind === 'rival_delivered');
+    say('hard rival picks up and delivers an opponent Earth Block (+5 rival points)', m.rivalPoints >= 5 && rvEv.length >= 1 && m.rival.delivered >= 1, `rivalPoints ${m.rivalPoints}, delivered ${m.rival.delivered}, state ${m.rival.now}`);
+    say('rival does not score points for the player or fail player blocks', m.points === 0 && !m.events.some(e => e.kind === 'failed'), m.events.map(e => e.kind).join(' '));
+    const oppBlocksMoved = m.things.some((t, k) => t.side === -1 && (m.state[k].done?.rival || m.state[k].out === 'taken'));
+    say('opponent Earth Block was physically transferred to opponent Transfer Area', oppBlocksMoved);
+    m.free();
+  },
+  duel() { // hidden Easter Egg: ramming the rival physically deflects it, triggers a Forklift Duel until 0:00, allows hoisting both ways & auto-rights flipped player
+    const { m, s } = make({}, { rival: 'medium' });
+    m.start();
+    // Let rival leave its corner into open floor, then place player head-on in front of it inside the arena
+    still(m, 2.0);
+    const q = s.d.qpos, rx0 = m.rival.x, ry0 = m.rival.y;
+    q[0] = rx0; q[1] = ry0 + 0.68; q[2] = s.set.height + 0.01;
+    q[3] = Math.cos(-Math.PI / 4); q[4] = 0; q[5] = 0; q[6] = Math.sin(-Math.PI / 4); // facing south (-Y) straight into rival
+    mj.mj_forward(s.m, s.d);
+    s.cmd = [1.2, 0, 0];
+    still(m, 0.7);
+    const moved = Math.hypot(m.rival.x - rx0, m.rival.y - ry0);
+    say('ramming the rival physically deflects it and activates the hidden Forklift Duel Easter Egg', m.rival.duel === true && moved > 0.05 && m.events.some(e => e.kind === 'duel_start'), `duel=${m.rival.duel}, moved=${moved.toFixed(2)} m`);
+    // Player raises lift to 0.25 m and rams straight into rival -> hoists rival into the air
+    m.hands.set('lift', 0.25);
+    still(m, 0.8);
+    q[0] = m.rival.x; q[1] = m.rival.y + 0.64; q[2] = s.set.height + 0.01;
+    q[3] = Math.cos(-Math.PI / 4); q[4] = 0; q[5] = 0; q[6] = Math.sin(-Math.PI / 4);
+    s.d.qvel[0] = 0; s.d.qvel[1] = -1.1; mj.mj_forward(s.m, s.d);
+    m.rival.stunCd = 0; m.rival.duelPhase = 'charge';
+    let maxHop = 0;
+    for (let i = 0; i < 400; i++) { m.step(); maxHop = Math.max(maxHop, m.rival.hopZ); }
+    say('raising lift and ramming hoists the rival into the air and scores a duel knockdown', m.rival.duelScore.you >= 1 && maxHop > 0.08 && m.events.some(e => e.kind === 'duel_you'), `you=${m.rival.duelScore.you}, maxHop=${maxHop.toFixed(3)} m`);
+    // Simulate rival flipping the player during duel -> player auto-rights after 2 s so both robots keep dueling until 0:00
+    s.fallen = 'fell';
+    still(m, 2.3);
+    say('flipped player auto-rights during duel so both robots keep fighting until 0:00', !s.fallen && m.rival.duelScore.rival >= 1 && m.events.some(e => e.kind === 'duel_rival'), `fallen=${s.fallen}, rivalScore=${m.rival.duelScore.rival}`);
+    m.free();
+  },
+  builds() { // 5 classic TR mechanical failure builds + 4 coupled trade-off sliders
+    const runBuild = id => {
+      const b = applyBuild(PARTS, id), f = fit(PARTS, b.rig, b.choice), R = readRig(f.rig);
+      const m = new Match(mj, F, parseURDF(rigURDF(R)), { pad: R.pad, tyre: R.tyre, bias: R.bias, top: [R.speed, 0, 2.5], power: { parts: PARTS, fit: f } });
+      still(m, .4); m.power.reset(); m.place();
+      return { b, f, R, m };
+    };
+    const bal = runBuild('balanced'), nose = runBuild('nose_heavy'), spd = runBuild('speed_greedy'), slk = runBuild('heavy_slick'), asym = runBuild('asymmetric');
+    say('detectBuild recognizes all 5 presets accurately', ['balanced', 'nose_heavy', 'speed_greedy', 'heavy_slick', 'asymmetric'].every(id => { const b = applyBuild(PARTS, id); return detectBuild(b.rig, b.choice) === id; }));
+    const dBal = bal.m.diag(), dNose = nose.m.diag(), dAsym = asym.m.diag();
+    say('balanced build has centered CoM with generous margin', Math.abs(dBal.com[0]) < .2 && Math.abs(dBal.com[1]) < .1 && dBal.margin > .75, `com=${dBal.com.join(',')} margin=${dBal.margin}`);
+    say('nose-heavy build physically shifts CoM far forward toward front axle', dNose.com[0] > .45 && dNose.margin < dBal.margin - .3, `com=${dNose.com.join(',')} margin=${dNose.margin}`);
+    say('asymmetric build physically shifts CoM laterally off center', dAsym.com[1] > .25 && dAsym.margin < dBal.margin - .2, `com=${dAsym.com.join(',')} margin=${dAsym.margin}`);
+    // Speed-greedy: lift stalls near 100% torque when trying to raise carriage
+    spd.m.start(); spd.m.hands.set('lift', .4); still(spd.m, 1.2);
+    const dSpd = spd.m.diag();
+    say('speed-greedy build saturates lift load (>= 90%) due to oversized 96 mm spool & M2006', dSpd.liftPct >= 90, `liftPct=${dSpd.liftPct}%`);
+    // Heavy + slick tyres: slides visibly farther on braking & spikes slip compared to balanced
+    const brakeSlide = (obj) => {
+      obj.m.start(); obj.m.sim.cmd = [obj.R.speed, 0, 0]; still(obj.m, 2.2);
+      let peakSlip = 0; const y0 = obj.m.sim.state.p[1]; obj.m.sim.cmd = [0, 0, 0];
+      for (let i = 0; i < 800; i++) { obj.m.step(); if (i % 10 === 0) peakSlip = Math.max(peakSlip, obj.m.diag().slipPct); }
+      return { slide: obj.m.sim.state.p[1] - y0, peakSlip };
+    };
+    const brBal = brakeSlide(bal), brSlk = brakeSlide(slk);
+    say('heavy slick build slides noticeably farther when braking than balanced', brSlk.slide > brBal.slide + .15 && brSlk.peakSlip > brBal.peakSlip + 15, `bal=${brBal.slide.toFixed(2)} m (${brBal.peakSlip}%), slick=${brSlk.slide.toFixed(2)} m (${brSlk.peakSlip}%)`);
+    // Coupled trade-off sliders couple real physical properties
+    const tAct = applyTradeoff(PARTS, bal.b.rig, bal.b.choice, 'act', 3);
+    say('actuator trade-off slider couples bigger motor + nose mass + higher squeeze', tAct.choice.lift === 'ak70' && tAct.rig.nose >= 5 && tAct.rig.squeeze > 70, `lift=${tAct.choice.lift}, nose=${tAct.rig.nose}, squeeze=${tAct.rig.squeeze}`);
+    const tGear = applyTradeoff(PARTS, bal.b.rig, bal.b.choice, 'gear', 2.5);
+    say('gear trade-off slider couples higher reduction with lower top speed', tGear.choice.gear === 2.5 && tGear.rig.speed < 1, `gear=${tGear.choice.gear}, speed=${tGear.rig.speed}`);
+    for (const o of [bal, nose, spd, slk, asym]) o.m.free();
+  },
+  faults() { // carton crush (>70 N), dragging block on floor (>18 cm), Mustika ball falling to floor
+    // 1. Carton crush when gripper force exceeds 70 N vs safe 25 N
+    const crushRun = squeeze => {
+      const { m, s, R } = make({ squeeze }), P = plan(R), k = m.things.findIndex(t => t.name === 'earth_blue_1'), t = m.things[k], q = s.d.qpos;
+      const x = 4.35, y = 4.0; q[0] = x; q[1] = y; q[3] = Math.cos(Math.PI / 4); q[4] = 0; q[5] = 0; q[6] = Math.sin(Math.PI / 4);
+      q.set([x, y + P.front + .175 + .002, .175, 1, 0, 0, 0], t.q); mj.mj_forward(s.m, s.d);
+      m.start(); m.hands.set('grip_left', P.shut); still(m, 1.0);
+      const got = m.events.some(e => e.kind === 'crush'); m.free(); return got;
+    };
+    say('squeezing carton at 95 N triggers carton crush fault', crushRun(95) === true);
+    say('squeezing carton at 25 N does not crush it', crushRun(25) === false);
+    // 2. Dragging an Earth Block on the floor > 18 cm without lifting
+    {
+      const { m, s, R } = make(), P = plan(R), k = m.things.findIndex(t => t.name === 'earth_blue_1'), t = m.things[k], q = s.d.qpos;
+      const x = 4.5, y = 2.6; q[0] = x; q[1] = y; q[3] = Math.cos(Math.PI / 4); q[4] = 0; q[5] = 0; q[6] = Math.sin(Math.PI / 4);
+      q.set([x, y + P.front + .175 + .01, .175, 1, 0, 0, 0], t.q); mj.mj_forward(s.m, s.d);
+      m.start(); s.cmd = [.8, 0, 0]; still(m, 1.4);
+      say('bulldozing a block along the floor triggers drag fault', m.events.some(e => e.kind === 'drag'), m.events.map(e => e.kind).join(' '));
+      m.free();
+    }
+    // 3. Mustika ball knocked onto the floor
+    {
+      const { m, s } = make(), k = m.things.findIndex(t => t.kind === 'mustika'), t = m.things[k];
+      m.start(); s.d.qpos.set([0.6, 4.25, .6, 1, 0, 0, 0], t.q); s.d.qvel.set([0.5, 0, 0, 0, 0, 0], t.v); mj.mj_forward(s.m, s.d);
+      still(m, 1.2);
+      say('Mustika ball falling to the floor triggers mustika drop event', m.events.some(e => e.kind === 'mustika'), m.events.map(e => e.kind).join(' '));
+      m.free();
+    }
+  },
+  fleet() { // unified URDF fleet: every built-in Robocon model MUST strictly pass ABU 2027 checks, drive as player AND run as custom-mesh rival
+    const fleet = JSON.parse(fs.readFileSync(new URL('../site/data/robocon_robots.json', import.meta.url)));
+    say('Robocon fleet contains only ABU 2027 rule-compliant models (4 TRs + Meshy PBR TR + Jackal J100)', fleet.length === 6 && fleet.every(r => r.fits_rules) && fleet.filter(r => r.group === 'tr').length === 4 && fleet.filter(r => r.group === 'real').length === 2);
+    for (const r of fleet) {
+      if (r.group === 'tr') {
+        const f = fit(PARTS, readRig({ ...NEW(), ...r.rig }), r.choice), R = readRig(f.rig);
+        const m = new Match(mj, F, parseURDF(rigURDF(R)), { pad: R.pad, tyre: R.tyre, top: [R.speed, 0, 2.5], power: { parts: PARTS, fit: f }, rival: 'medium', rivalSpec: { speed_ms: r.speed_ms, lift_ms: r.lift_ms, customMesh: true } });
+        still(m, .4); m.start(); m.sim.cmd = [R.speed, 0, 0]; still(m, .8);
+        const rp = m.rivalPose();
+        say(`TR ${r.id} passes ABU 2027 checks, drives & streams rival pose`, m.checks().every(c => c.ok) && !m.sim.fallen && rp?.length === 10, `checks=${m.checks().filter(c => !c.ok).map(c => c.id).join()}`);
+        m.free();
+      } else {
+        const uPath = new URL(`../site/${r.urdf}`, import.meta.url), dir = new URL('./', uPath), urdf = fs.readFileSync(uPath, 'utf8');
+        const st = r.setup ? JSON.parse(fs.readFileSync(new URL(`../site/${r.setup}`, import.meta.url), 'utf8')) : {};
+        const meshes = {};
+        for (const mt of new Set([...urdf.matchAll(/filename="([^"]+)"/g)].map(x => x[1]))) {
+          const key = mt.split(/[\\/]/).pop().toLowerCase(), tri = readMesh(key, new Uint8Array(fs.readFileSync(new URL(mt, dir))).buffer);
+          if (tri?.length) meshes[key] = tri;
+        }
+        const glbs = [...new Set(Object.values(st.visuals || {}).map(v => v.glb).filter(Boolean))];
+        const glbsOk = glbs.every(g => { const b = fs.readFileSync(new URL(g, dir)); return b.length > 100 && b.subarray(0, 4).toString('ascii') === 'glTF'; });
+        const rob = parseURDF(urdf, meshes);
+        const m = new Match(mj, F, rob, { ready: st, top: st.top || [r.speed_ms, 0, 1.5], rival: 'medium', rivalSpec: { speed_ms: r.speed_ms, lift_ms: r.lift_ms, rival_geom: r.rival_geom, customMesh: true } });
+        still(m, .4); const y0 = m.sim.state.p[1]; m.start(); m.sim.cmd = [r.speed_ms, 0, 0]; still(m, 1.2);
+        const moved = m.sim.state.p[1] - y0, rp = m.rivalPose();
+        say(`URDF ${r.id} passes ABU 2027 checks, loads meshes/GLBs (${glbs.length}), drives (${moved.toFixed(2)} m) & runs as rival`, m.checks().every(c => c.ok) && rob.missing.length === 0 && glbsOk && !m.sim.fallen && moved > .2 && rp?.length === 10 && m.rival.cfg.speed <= 2.4, `checks=${m.checks().filter(c => !c.ok).map(c => c.id).join()}, missing=${rob.missing.length}, glbsOk=${glbsOk}, fell=${m.sim.fallen}, moved=${moved.toFixed(2)} m, rSpd=${m.rival.cfg.speed.toFixed(2)}`);
+        if (r.id === 'robocon_tr_meshy') { // verify Meshy PBR TR physically grips and lifts a 350 mm Earth Block off the floor
+          m.place(); const s = m.sim, k = m.things.findIndex(t => t.name === 'earth_blue_1'), t = m.things[k], q = s.d.qpos;
+          q[0] = 4.35; q[1] = 3.8; q[3] = Math.cos(Math.PI / 4); q[4] = 0; q[5] = 0; q[6] = Math.sin(Math.PI / 4);
+          q.set([4.35, 3.8 + 0.268 + 0.175 + 0.004, 0.175, 1, 0, 0, 0], t.q); mj.mj_forward(s.m, s.d);
+          m.start(); m.hands.set('grip_left', 0.14); still(m, 0.8); m.hands.set('lift', 0.30); still(m, 1.2);
+          const bz = m.pose(k).p[2];
+          say('robocon_tr_meshy grips and lifts a 350 mm Earth Block clear off the floor', m.carried === 1 && bz > 0.35, `carried=${m.carried}, blockZ=${bz.toFixed(3)} m`);
+        }
+        m.free();
+      }
+    }
   },
 };
 for (const [n, f] of Object.entries(parts)) if (!only || only === n) await f(); console.log(bad ? `${bad} wrong` : 'all as they should be'); process.exit(bad ? 1 : 0);

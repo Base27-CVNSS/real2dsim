@@ -14,10 +14,32 @@
 // limitations under the License.
 
 // Drawing: measured ground with map contour lines, the scenery points, the robot. Runs on the visitor's graphics card.
-import * as THREE from './vendor/three/three.module.min.js'; import { OrbitControls } from './vendor/three/OrbitControls.js';
+import * as THREE from './vendor/three/three.module.min.js'; import { OrbitControls } from './vendor/three/OrbitControls.js'; import { GLTFLoader } from './vendor/three/GLTFLoader.js';
 import { fk } from './lib/robot.js'; import { height, stateAt } from './lib/ground.js'; import { lone } from './lib/rays.js'; import { SHAPES } from './lib/obstacles.js'; import { Props } from './props.js'; import { Air, wetGround } from './weather_view.js';
 
 const HAZE = 0xe6ebea, small = matchMedia('(max-width: 760px)').matches || navigator.maxTouchPoints > 1, V = THREE.Vector3;
+const glbLoader = new GLTFLoader(), glbCache = new Map();
+/** Loads and caches a PBR GLB visual mesh once; clones share geometry/textures in VRAM and are tagged shared so drop() never disposes cached GPU buffers. */
+export function attachVisuals(links, visuals, isCurrent) {
+  if (!visuals) return;
+  for (const [l, L] of links) {
+    const spec = visuals[l.name];
+    if (!spec?.glb) continue;
+    let p = glbCache.get(spec.glb);
+    if (!p) { p = glbLoader.loadAsync(spec.glb).then(g => g.scene); glbCache.set(spec.glb, p); }
+    p.then(tpl => {
+      if (!isCurrent()) return;
+      const prev = L.children.slice();
+      for (const c of prev) { L.remove(c); if (!c.userData?.shared) { c.geometry?.dispose(); (Array.isArray(c.material) ? c.material : [c.material]).forEach(m => m?.dispose()); } }
+      const obj = tpl.clone(true);
+      if (spec.rpy) obj.rotation.set(spec.rpy[0], spec.rpy[1], spec.rpy[2], 'XYZ');
+      if (spec.xyz) obj.position.set(spec.xyz[0], spec.xyz[1], spec.xyz[2]);
+      if (spec.scale) obj.scale.set(spec.scale[0], spec.scale[1], spec.scale[2]);
+      obj.traverse(k => { k.userData.shared = true; if (k.isMesh) { k.castShadow = true; k.receiveShadow = true; } });
+      L.add(obj);
+    }).catch(e => console.warn('visual glb failed', spec.glb, e));
+  }
+}
 function smooth(g, r) { // heights averaged over (2r+1) cells, only over cells with ground, for clean contour lines
   const { nx, ny } = g; let a = Float32Array.from(g.z, (v, i) => g.state[i] ? v : 0), w = Float32Array.from(g.state, s => s ? 1 : 0); for (const [n, m, st, ln] of [[ny, nx, 1, nx], [nx, ny, nx, 1]]) { const A = new Float32Array(a.length), B = new Float32Array(a.length); for (let j = 0; j < n; j++) { let s = 0, t = 0; for (let i = -r; i < m; i++) { const q = i + r, p = i - r - 1; if (q < m) { s += a[j * ln + q * st]; t += w[j * ln + q * st]; } if (p >= 0) { s -= a[j * ln + p * st]; t -= w[j * ln + p * st]; } if (i >= 0) { A[j * ln + i * st] = s; B[j * ln + i * st] = t; } } } a = A; w = B; } return a.map((v, i) => w[i] > .5 ? v / w[i] : g.z[i]);
 }
@@ -29,7 +51,7 @@ export class View {
     this.u = { contour: { value: 1 }, cells: { value: 0 }, bot: { value: new V() }, eye: { value: new V() }, px: { value: 600 }, top: { value: 14 }, cut: { value: 99 }, swap: { value: 0 } }; this.small = small; this.lift = 0; this.air = new Air(this); this.props = new Props(this.scene, this.u, small); this.at = new V(); this.size = .4; this.links = []; new ResizeObserver(() => this.fit()).observe(canvas.parentElement); this.fit();
   }
   fit() { const b = this.r.domElement.parentElement, w = b.clientWidth, h = b.clientHeight; if (!w || !h) return; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 62 : 48; const up = w < 900 ? (document.body.classList.contains('reading') ? .32 : .12) : 0; if (up) this.cam.setViewOffset(w, h, 0, up * h, w, h); else this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); this.u.top.value = 13 * this.r.getPixelRatio(); this.u.px.value = h * this.r.getPixelRatio() / 2 / Math.tan(this.cam.fov * Math.PI / 360); }
-  drop(...o) { for (const x of o) if (x) { this.scene.remove(x); x.traverse?.(k => { k.geometry?.dispose(); (Array.isArray(k.material) ? k.material : [k.material]).forEach(m => { m?.map?.dispose(); m?.dispose(); }); }); } }
+  drop(...o) { for (const x of o) if (x) { this.scene.remove(x); x.traverse?.(k => { if (k.userData?.shared) return; k.geometry?.dispose(); (Array.isArray(k.material) ? k.material : [k.material]).forEach(m => { m?.map?.dispose(); m?.dispose(); }); }); } }
 
   lights(sun, sky) { this.sun.intensity = sun; this.hemi.intensity = sky; }
   /** The weather as the physics thread reports it, null for none. */
@@ -83,6 +105,17 @@ export class View {
     const { position: P, color: C } = this.seen.geometry.attributes, few = o.K.length < 2000, L = [[0, 0, 0], [232, 148, 0], [18, 88, 210], [18, 88, 210], [217, 32, 42], [120, 200, 235]].map(c => c.map(v => 255 * (v / 255) ** 2.2)); P.array.set(o.P); for (let i = 0; i < o.K.length; i++) { const c = L[o.K[i]]; C.array[3 * i] = c[0]; C.array[3 * i + 1] = c[1]; C.array[3 * i + 2] = c[2]; } P.needsUpdate = C.needsUpdate = true; this.seen.geometry.setDrawRange(0, o.K.length); this.seen.material.size = few ? 5 : small ? 3 : 2.6;
     if (!this.eye) { this.eye = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, .04), new THREE.MeshBasicMaterial({ color: 0xf6c700 })), l = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0], 3)), new THREE.LineBasicMaterial({ color: 0xe0322f, fog: false })); this.eye.add(b, l); this.scene.add(this.eye); } const R = o.R, l = this.eye.children[1]; this.eye.matrixAutoUpdate = false; this.eye.matrix.set(R[0], R[1], R[2], o.p[0], R[3], R[4], R[5], o.p[1], R[6], R[7], R[8], o.p[2], 0, 0, 0, 1); this.eye.matrixWorldNeedsUpdate = true; l.visible = o.distance > 0; l.scale.x = o.distance || 1; l.updateMatrix();
   }
+  /** The axes of the sensors on the robot: X red, Y green, Z blue, seen through the body. list: functions that turn the places of the links into { at, R } in the axes of the body. */
+  triad(list) {
+    this.drop(...(this.tri || []).map(o => o.G)); this.tri = null; if (!this.bot || !list?.length) return; const l = Math.max(.1, .55 * this.size), r = .018 * l;
+    this.tri = list.map(of => { const G = new THREE.Group(); G.matrixAutoUpdate = false; G.matrix.makeScale(0, 0, 0); [['X', 0xc22f27, [0, 0, -Math.PI / 2]], ['Y', 0x1b7a3d, [0, 0, 0]], ['Z', 0x1f5fc8, [Math.PI / 2, 0, 0]]].forEach(([n, color, turn], i) => {
+      const M = new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, fog: false }), A = new THREE.Group(), rod = new THREE.Mesh(new THREE.CylinderGeometry(r, r, .84 * l, 8), M), tip = new THREE.Mesh(new THREE.ConeGeometry(3.2 * r, .16 * l, 12), M), c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.font = '700 52px "IBM Plex Sans", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.lineJoin = 'round'; x.strokeStyle = '#fff'; x.strokeText(n, 32, 34); x.fillStyle = `#${color.toString(16).padStart(6, '0')}`; x.fillText(n, 32, 34);
+      const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; const say = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, fog: false })); rod.position.y = .42 * l; tip.position.y = .92 * l; say.position.setComponent(i, 1.16 * l); say.scale.setScalar(.26 * l); A.rotation.set(...turn); A.add(rod, tip); for (const o of [rod, tip, say]) o.renderOrder = 6; G.add(A, say); });
+      this.scene.add(G); return { G, of }; }); this.layers(this.show || {}); this.aim();
+  }
+  aim() { // the axes go where the sensors are now
+    if (!this.tri || !this.at7) return; for (const { G, of } of this.tri) { const P = of(this.at7), R = P?.R; if (!R) continue; G.matrix.set(R[0], R[1], R[2], P.at[0], R[3], R[4], R[5], P.at[1], R[6], R[7], R[8], P.at[2], 0, 0, 0, 1).premultiply(this.bot.matrix); G.matrixWorldNeedsUpdate = true; }
+  }
   trail(pts) { this.drop(this.track); this.track = null; if (pts.length > 2) this.scene.add(this.track = this.ribbon(pts, .035, 0xffc62b)); }
   setObstacles(rocks) { // synthetic convex rocks, instanced per unit shape with per-facet geological vertex shading (WebGL 2, zero textures)
     this.drop(this.obs); this.obs = null; if (!rocks?.length) return;
@@ -106,25 +139,26 @@ export class View {
     }
     grp.visible = !this.film && !this.show?.only; this.scene.add(grp);
   }
-  layers(o) { this.show = o; this.u.contour.value = o.contour === false ? 0 : 1; this.u.cells.value = o.cells ? 1 : 0; const models = o.scene !== false && o.props !== false; this.props.show(models); this.u.swap.value = models && this.swapped ? 1 : 0; if (this.points) this.points.visible = o.scene !== false; if (this.boxes) this.boxes.visible = !!o.blocks; if (this.bare) this.bare.visible = !o.blocks; if (o.only) { this.props.show(false); if (this.points) this.points.visible = false; } if (this.ground) this.ground.visible = !o.only; if (this.way) this.way.visible = !o.only; if (this.obs) this.obs.visible = !this.film && !o.only; }
+  layers(o) { this.show = o; for (const { G } of this.tri || []) G.visible = o.axes !== false && !this.film; this.u.contour.value = o.contour === false ? 0 : 1; this.u.cells.value = o.cells ? 1 : 0; const models = o.scene !== false && o.props !== false; this.props.show(models); this.u.swap.value = models && this.swapped ? 1 : 0; if (this.points) this.points.visible = o.scene !== false; if (this.boxes) this.boxes.visible = !!o.blocks; if (this.bare) this.bare.visible = !o.blocks; if (o.only) { this.props.show(false); if (this.points) this.points.visible = false; } if (this.ground) this.ground.visible = !o.only; if (this.way) this.way.visible = !o.only; if (this.obs) this.obs.visible = !this.film && !o.only; }
 
-  setRobot(rob, set) {
-    this.ghost(null); this.drop(this.bot); this.bot = new THREE.Group(); this.rob = rob; this.size = set.leg; const X = new THREE.Matrix4();
+  setRobot(rob, set, visuals = null) {
+    this.ghost(null); this.triad(null); this.at7 = null; this.drop(this.bot); this.bot = new THREE.Group(); this.rob = rob; this.size = set.leg; const X = new THREE.Matrix4(), seq = this.botSeq = (this.botSeq || 0) + 1;
     this.links = rob.links.map(l => { const L = new THREE.Group(); L.matrixAutoUpdate = false; for (const s of l.vis.length ? l.vis : l.col) { let G; if (s.type === 'mesh') { const p = s.tri.slice(); for (let i = 0; i < p.length; i++) p[i] *= s.scale[i % 3]; G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(p, 3)); G.computeVertexNormals(); } else if (s.type === 'box') G = new THREE.BoxGeometry(...s.size); else if (s.type === 'sphere') G = new THREE.SphereGeometry(s.r, 20, 14); else { G = s.type === 'capsule' ? new THREE.CapsuleGeometry(s.r, s.l, 8, 18) : new THREE.CylinderGeometry(s.r, s.r, s.l, 24); G.rotateX(Math.PI / 2); }
         const c = s.rgba || [.78, .79, .78, 1], M = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace), roughness: .55, metalness: .08, side: THREE.DoubleSide }), m = new THREE.Mesh(G, M); m.castShadow = true; m.matrixAutoUpdate = false; m.matrix.copy(X.set(s.R[0], s.R[1], s.R[2], s.p[0], s.R[3], s.R[4], s.R[5], s.p[1], s.R[6], s.R[7], s.R[8], s.p[2], 0, 0, 0, 1)); L.add(m); } this.bot.add(L); return [l, L]; });
     this.bot.matrixAutoUpdate = false; this.scene.add(this.bot); this.fresh = true;
+    attachVisuals(this.links, visuals, () => this.botSeq === seq);
   }
   /** See-through copies of the robot that play stored runs over and over, 25 pictures a second: list = [{ film: Float32Array, n: numbers per picture, bad }], null = none. */
   ghost(list) {
     for (const o of this.ghosts || []) { this.scene.remove(o.root); o.mat.dispose(); } this.ghosts = null; if (!list?.length || !this.bot) { this.fresh = true; return; }
-    this.ghosts = list.filter(o => o.film.length >= o.n).map(o => { const mat = new THREE.MeshLambertMaterial({ color: o.bad ? 0xe89400 : 0x2b6f8f, transparent: true, opacity: .62, depthWrite: true }), root = new THREE.Group(), links = this.links.map(([l, L]) => { const G = new THREE.Group(); G.matrixAutoUpdate = false; for (const m of L.children) { const k = new THREE.Mesh(m.geometry, mat); k.matrixAutoUpdate = false; k.matrix.copy(m.matrix); G.add(k); } root.add(G); return [l, G]; }); root.matrixAutoUpdate = false; this.scene.add(root); return { ...o, mat, root, links, len: Math.floor(o.film.length / o.n) }; }); this.played = performance.now(); this.fresh = true;
+    this.ghosts = list.filter(o => o.film.length >= o.n).map(o => { const mat = new THREE.MeshLambertMaterial({ color: o.bad ? 0xe89400 : 0x2b6f8f, transparent: true, opacity: .62, depthWrite: true }), root = new THREE.Group(), links = this.links.map(([l, L]) => { const G = new THREE.Group(); G.matrixAutoUpdate = false; L.traverse(m => { if (!m.isMesh || !m.geometry) return; const k = new THREE.Mesh(m.geometry, mat); k.matrixAutoUpdate = false; k.matrix.copy(m.matrix); G.add(k); }); root.add(G); return [l, G]; }); root.matrixAutoUpdate = false; this.scene.add(root); return { ...o, mat, root, links, len: Math.floor(o.film.length / o.n) }; }); this.played = performance.now(); this.fresh = true;
   }
   replay() { // one picture of the ghosts, with the camera on them
     const G = this.ghosts, len = Math.max(...G.map(o => o.len)), k = Math.floor((performance.now() - this.played) / 40) % (len + 30); let mx = 0, my = 0, mz = 0, yaw = 0; for (const o of G) { const i = Math.min(k, o.len - 1) * o.n, q = o.film.subarray(i, i + o.n); this.put(o.root, o.links, q); mx += q[0] / G.length; my += q[1] / G.length; mz += q[2] / G.length; yaw = Math.atan2(2 * (q[3] * q[6] + q[4] * q[5]), 1 - 2 * (q[5] ** 2 + q[6] ** 2)); } if (k === 0) this.fresh = true; this.follow(new V(mx, my, mz), yaw);
   }
-  put(root, links, q) { root.matrix.makeRotationFromQuaternion(new THREE.Quaternion(q[4], q[5], q[6], q[3])).setPosition(q[0], q[1], q[2]); const F = fk(this.rob, q.subarray(7)); for (const [l, L] of links) { const { p, R } = F.get(l); L.matrix.set(R[0], R[1], R[2], p[0], R[3], R[4], R[5], p[1], R[6], R[7], R[8], p[2], 0, 0, 0, 1); } root.updateMatrixWorld(true); }
+  put(root, links, q) { root.matrix.makeRotationFromQuaternion(new THREE.Quaternion(q[4], q[5], q[6], q[3])).setPosition(q[0], q[1], q[2]); const F = fk(this.rob, q.subarray(7)); if (root === this.bot) this.at7 = F; for (const [l, L] of links) { const { p, R } = F.get(l); L.matrix.set(R[0], R[1], R[2], p[0], R[3], R[4], R[5], p[1], R[6], R[7], R[8], p[2], 0, 0, 0, 1); } root.updateMatrixWorld(true); }
   pose(q) { // x y z, quaternion, joint values
-    if (this.film || !this.bot || !Number.isFinite(q[2])) return; this.put(this.bot, this.links, q); if (!this.ghosts) this.follow(new V(q[0], q[1], q[2]), Math.atan2(2 * (q[3] * q[6] + q[4] * q[5]), 1 - 2 * (q[5] ** 2 + q[6] ** 2)));
+    if (this.film || !this.bot || !Number.isFinite(q[2])) return; this.put(this.bot, this.links, q); this.aim(); if (!this.ghosts) this.follow(new V(q[0], q[1], q[2]), Math.atan2(2 * (q[3] * q[6] + q[4] * q[5]), 1 - 2 * (q[5] ** 2 + q[6] ** 2)));
   }
   /** Looks at one place, r metres large, until the robot moves again. down: from high above. */
   look(p, r = 1, down) { this.fresh = false; this.still = this.at.clone(); const L = Math.max(2, 3.2 * r), d = this.cam.position.clone().sub(this.ctl.target).setZ(0); if (d.length() < .01) d.set(-1, -1, 0); d.setLength(down ? .6 * L : .85 * L).setZ(down ? .8 * L : .5 * L); this.ctl.target.set(...p); this.cam.position.copy(this.ctl.target).add(d); }
@@ -135,7 +169,7 @@ export class View {
   }
   /** Look exactly as the camera of one film picture did: c = { row: [t, x, y, z, qx, qy, qz, qw], k: [fx, fy, cx, cy], w, h }. Gives back where that picture lies on the canvas. null = free camera again. */
   through(c) {
-    if (!c !== !this.film) this.air.hide(!!c); this.film = c; if (c) this.ghost(null); for (const o of [this.bot, this.way, this.track, this.seen, this.eye, this.obs]) if (o) o.visible = !c; if (!c) { this.fresh = true; this.fit(); this.layers(this.show || {}); return null; }
+    if (!c !== !this.film) this.air.hide(!!c); this.film = c; if (c) this.ghost(null); for (const o of [this.bot, this.way, this.track, this.seen, this.eye, this.obs]) if (o) o.visible = !c; for (const { G } of this.tri || []) G.visible = !c; if (!c) { this.fresh = true; this.fit(); this.layers(this.show || {}); return null; }
     const b = this.r.domElement.parentElement, W = b.clientWidth, H = b.clientHeight, s = Math.min(W / c.w, H / c.h), x = (W - s * c.w) / 2, y = (H - s * c.h) / 2, [fx, fy, cx, cy] = c.k.map(v => v * s), n = .05, f = 120, r = c.row;
     this.cam.position.set(r[1], r[2], r[3]); this.cam.quaternion.set(r[4], r[5], r[6], r[7]).multiply(new THREE.Quaternion(1, 0, 0, 0)); // picture axes (y down, z forward) to drawing axes (y up, z back)
     this.cam.projectionMatrix.set(2 * fx / W, 0, 1 - 2 * (x + cx) / W, 0, 0, 2 * fy / H, 2 * (y + cy) / H - 1, 0, 0, 0, -(f + n) / (f - n), -2 * f * n / (f - n), 0, 0, -1, 0); this.cam.projectionMatrixInverse.copy(this.cam.projectionMatrix).invert(); this.cam.updateMatrixWorld(); return { x, y, w: s * c.w, h: s * c.h };

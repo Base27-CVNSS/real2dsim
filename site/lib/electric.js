@@ -9,6 +9,7 @@
 // motors: at 24 V. n0: rpm without a load, idle: A, at: [N m, rpm, A] at the rated point, peak: N m, stall: [N m, A] or wire: [ohm between two phases, N m/A, gear].
 // servos: volts: [V, stall torque kg cm, s for 60 degrees, stall A], range: V the maker allows, size: mm. hot: the highest temperature the sheet allows around it.
 // batteries: mohm at 1 kHz, amps: continuous. regulators: for the computer. rails: for servos; amps: all day, peak: where the current limit of the maker cuts in, drop: V lost between input and output without a load and at full load.
+// shop: a servo as it may come out of a shop, where copies and poor ones are sold too. torque: share of the sheet; one DS3225 pulled 19.9 kg cm on a luggage scale at 6.8 V, about 0.8 of what its sheet gives at the voltage it still had. late: s between the command and the servo, on top of what the simulation has anyway, play: degrees the joint is loose; both from the angle sensors of one walking robot with servos of the 25 kg cm class. Three measurements, no statistics.
 // guess (at the end): numbers no maker prints. copper: share of the losses at the rated point, heat: J/kg K, air_cooling: W/m2 K in still air, board: V an ESP32 board needs, reboot: s, burnt: this many times the highest voltage allowed kills a servo.
 export const PARTS = {
   about: "Parts that can be bought, with the numbers their makers print. motors: at 24 V. chart: read off a chart of the maker, so only as exact as the drawing. guess: the maker prints nothing, the number is an estimate of this page.",
@@ -50,6 +51,7 @@ export const PARTS = {
   },
   wires: {"awg22": {"name": "22 AWG", "ohm": 0.0529}, "awg18": {"name": "18 AWG", "ohm": 0.0209}, "awg14": {"name": "14 AWG", "ohm": 0.0083}, "from": "ohm per metre of copper at 20 °C, from the cross-section"},
   air: {"bores": [10, 12, 16, 20, 25], "share": 0.9, "kg": 0.45, "from": "share: a Robocon team prints 72 N at 4 bar for a 16 mm cylinder and 434 N at 6 bar for one of 32 mm, both 0.9 of pressure times area. kg: a guess for two small cylinders, a valve and the tubes.", "url": "https://www.pcbway.com/project/sponsor/ROBOCON_BOTS.html"},
+  shop: {"torque": 0.8, "late": 0.03, "play": 1.5, "url": "https://www.rockcrawler.de/thread/44471-der-servo-test-thread-ist-den-werksangaben-zu-trauen/?pageNo=4"},
   guess: {"hot": 120, "idle": 0.03, "copper": 0.5, "heat": 450, "belt": 0.95, "spool": 0.85, "wires": 10, "air_around": 25, "air_cooling": 10, "board": 4.5, "reboot": 1.5, "burnt": 1.25, "logic": 3.9, "spread": 0.05, "wake": 0.15, "slack": 0.08, "cooked": 130, "tired": 0.15, "copper_heat": 0.00393, "lost": {"none": 0.3, "wild": 0.25, "off": 0.25, "far": 0.9, "can": 0.6}},
   rules: {"nominal": 24, "highest": 42, "bar": 6, "from": "Rules 11.13, 11.14 and 11.15 of the Rulebook V1.1"},
 };

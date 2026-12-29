@@ -45,6 +45,16 @@ export function soles(mj, m, d, set) {
   d.qpos.set(was); mj.mj_kinematics(m, d); return out;
 }
 
+const THIN = .005; // a shin of plastic can end 7 mm above the ball it stands on
+/** Which shapes carry rubber: the tyres, and of every leg what reaches down to the sole in the usual pose. All the rest is hard plastic or metal. One number per shape of the model, 1 = rubber; null when there is neither foot nor wheel, then nobody can tell. */
+export function rubber(mj, m, d, set) {
+  const legs = set.wheels ? [] : set.feet || [], was = Array.from(d.qpos), out = new Uint8Array(m.ngeom), firm = Array.from({ length: m.nbody }, (_, b) => { while (b > 0 && !m.body_jntnum[b]) b = m.body_parentid[b]; return b; }), body = name => m.jnt_bodyid[1 + set.joints.findIndex(j => j.name === name)], of = b => { const L = []; for (let i = 0; i < m.ngeom; i++) if (m.geom_contype[i] && m.geom_bodyid[i] > 0 && firm[m.geom_bodyid[i]] === b) L.push(i); return L; };
+  for (const w of set.wheels || []) { const g = of(body(w.joint)).find(i => m.geom_type[i] === 4); if (g != null) out[g] = 1; }
+  d.qpos.fill(0); d.qpos[3] = 1; set.joints.forEach((j, i) => { d.qpos[7 + i] = j.stand; }); mj.mj_kinematics(m, d); const low = i => { let z = 1e9; for (const p of skin(m, i)) z = Math.min(z, d.geom_xpos[3 * i + 2] + d.geom_xmat[9 * i + 6] * p[0] + d.geom_xmat[9 * i + 7] * p[1] + d.geom_xmat[9 * i + 8] * p[2]); return z; };
+  for (const f of legs) { let b = body(f.joint); for (let c = b + 1; c < m.nbody; c++) if (m.body_jntnum[c] && firm[m.body_parentid[c]] === b) b = c; const L = []; for (let c = b; c > 1; c = firm[m.body_parentid[c]]) for (const i of of(c)) L.push([i, low(i)]); const z = Math.min(...L.map(q => q[1])); for (const [i, h] of L) if (h <= z + (set.kind === 'quad' ? THIN : NEAR)) out[i] = 1; }
+  d.qpos.set(was); mj.mj_kinematics(m, d); return out.some(Boolean) ? out : null;
+}
+
 /** Everything else of a robot, for when it lies on the ground: thighs, arms, trunk. Every group of shapes that moves as one becomes patches all round, in the axes of its body, worked out from the model alone so that every run gets the same ones. A foot that has turned over counts here too. Returns a map from shape to body part; the patches are made when a part first touches the ground. */
 export function parts(m, balls = []) { // balls: feet that are weighed as balls, they only hide what lies inside them
   const firm = Array.from({ length: m.nbody }, (_, b) => { while (b > 0 && !m.body_jntnum[b]) b = m.body_parentid[b]; return b; }), by = new Map(), of = new Map(); for (let i = 0; i < m.ngeom; i++) { const b = firm[m.geom_bodyid[i]]; if (!m.geom_contype[i] || !(b > 0)) continue; if (!by.has(b)) by.set(b, { shell: true, body: b, geoms: [], hide: [], n: 0, hist: [0, 0, 0, 0, 0], F: 0, now: 0, pen: 0, deep: 0, area: 0, off: 0, calm: 0, put: null }); const f = by.get(b); if (balls.includes(i)) f.hide.push(i); else { f.geoms.push(i); of.set(i, f); } } return of;

@@ -1,0 +1,4 @@
+Robocon TR Meshy Custom Model (site/robots/robocon_tr_meshy/)
+Copyright (c) 2026 Phan Tran Anh Quan (Real2Sim3D), 3D visual meshes generated with Meshy.
+Visual meshes (meshes/*.glb): Creative Commons Attribution 4.0 International (CC BY 4.0).
+URDF assembly and setup (robot.urdf, setup.json): Apache License, Version 2.0 (Apache-2.0).

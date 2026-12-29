@@ -402,11 +402,12 @@ class Env:
             self.reset()
         if weather is not None:
             from real2dsim_weather import Weather, soft_ground
+            from real2dsim_soles import rubber
             on = self.stands_on() if self.sinks() else []
             if on:
                 self.soil = soft_ground(Soil)(self.m, self.d, on, self.wet)
             b = self.robot.get("base", [0.2, 0.1])
-            self.weather = Weather(self.m, self.d, self.wet, self.z, self.robot.get("trunk") or [[-b[0], -b[1], -0.05], [b[0], b[1], 0.05]], self.robot["leg"], self.robot.get("kind", "quad"), self.soil)
+            self.weather = Weather(self.m, self.d, self.wet, self.z, self.robot.get("trunk") or [[-b[0], -b[1], -0.05], [b[0], b[1], 0.05]], self.robot["leg"], self.robot.get("kind", "quad"), self.soil, rubber(self.m, self.d, self.robot))
             self.reset()
         if sensor is not None:
             from real2dsim_sensors import Sensor

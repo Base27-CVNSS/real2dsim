@@ -10,7 +10,7 @@
 // All numbers of the surfaces come from weather_table.js (sources in tools/weather_table.json). They are published values for that KIND of surface,
 // not measurements of this ground, and the page says so.
 // kit/real2dsim_weather.py holds the same steps in Python: change both together.
-import { TABLE } from './weather_table.js'; import { Soil, split } from './soil.js'; import { face } from './sole.js';
+import { TABLE } from './weather_table.js'; import { Soil, split } from './soil.js'; import { face, rubber } from './sole.js';
 
 export const CLASSES = TABLE.classes, id = n => Math.max(0, CLASSES.indexOf(n));
 /** rain mm/h, minutes it has rained, after: minutes since it stopped, wind m/s at 10 m, from: degrees the wind comes from (0 = +x of the ground, 90 = +y),
@@ -56,7 +56,7 @@ export function soak(w, p, t) {
 
 // ---------- the ground as the weather leaves it
 export class Wet {
-  constructor(g, cls, basin) { this.g = g; this.cls = cls; this.basin = basin ?? new Basin(g, cls); const N = g.nx * g.ny; this.film = new Float32Array(N); this.pond = new Float32Array(N); this.mu = new Float32Array(N); this.raise = new Float32Array(N); this.icy = new Uint8Array(N); this.sat = new Float32Array(CLASSES.length); this.deep = new Float64Array(CLASSES.length); this.set(CALM); }
+  constructor(g, cls, basin) { this.g = g; this.cls = cls; this.basin = basin ?? new Basin(g, cls); const N = g.nx * g.ny; this.film = new Float32Array(N); this.pond = new Float32Array(N); this.mu = new Float32Array(N); this.shell = new Float32Array(N); this.raise = new Float32Array(N); this.icy = new Uint8Array(N); this.sat = new Float32Array(CLASSES.length); this.deep = new Float64Array(CLASSES.length); this.set(CALM); }
   set(o) {
     const w = this.w = { ...CALM, ...o }, B = this.basin, { have, dep, D } = B, T = TABLE, hours = w.minutes / 60, dry = w.after / 60, cold = w.temp <= 0, falls = w.rain > 0 && w.after <= 0, now = w.now?.pond?.length === D + 1 ? w.now : null, ice = this.ice = cold && w.rain > 0 && w.after > 0; // rain that fell before the frost has frozen
     const white = this.white = cold && !ice ? w.snow + w.rain * hours * T.snow.cm_per_mm : w.snow, P = cold && !ice ? 0 : w.rain; // below zero it snows
@@ -65,12 +65,12 @@ export class Wet {
     // hollows: what runs in, less what their own floor drinks; what does not fit goes on to the next one
     const V = this.V = now ? Float64Array.from(now.pond) : new Float64Array(D + 1), ran = new Float64Array(D + 1); let lost = 0, drunk = 0; have.forEach((_, c) => { lost += B.edge[c] * S[c].extra; }); for (let d = now ? 0 : D; d; d--) { let v = ran[d], drink = 0; have.forEach((_, c) => { v += B.feed[c][d] * S[c].extra + B.own[c][d] * (S[c].left > 0 ? S[c].extra : 0); drink += B.own[c][d] * Math.max(0, S[c].room - S[c].took); }); drunk += Math.min(v, drink); v = Math.max(0, v - drink); const over = Math.max(0, v - B.cap[d]); v -= over; if (B.down[d]) ran[B.down[d]] += over; else lost += over; let gone = 0; have.forEach((_, c) => { gone += B.own[c][d] * dry * (S[c].q.fc + air); }); V[d] = Math.max(0, v - gone); }
     this.pond.fill(0); { const { cells, z } = B; let a = 0; while (a < cells.length) { const d = dep[cells[a]]; let b = a, sum = 0, n = 0; const v = V[d]; while (b < cells.length && dep[cells[b]] === d) b++; if (v > 0) { for (let i = a; i < b; i++) { const h = z[cells[i]]; if (n * h - sum >= v) break; sum += h; n++; } const top = (v + sum) / n; for (let i = a; i < a + n; i++) this.pond[cells[i]] = (top - z[cells[i]]) / 1000; } a = b; } }
-    const { mu, film, pond, raise, g } = this, state = g.state, cell = g.cell, N = B.N, run = have.map((_, c) => falls && !cold ? S[c].rate / 3.6e6 * cell : 0); this.raised = false;
-    const rough = have.map(c => T.water[CLASSES[c]].manning), hold = have.map(c => this.hold(c)), flows = run.some(v => v > 0), C = have.length;
+    const { mu, shell, film, pond, raise, g } = this, state = g.state, cell = g.cell, N = B.N, run = have.map((_, c) => falls && !cold ? S[c].rate / 3.6e6 * cell : 0); this.raised = false;
+    const rough = have.map(c => T.water[CLASSES[c]].manning), hold = have.map(c => this.hold(c)), hard = have.map(c => this.hard(c)), flows = run.some(v => v > 0), C = have.length;
     for (let k = 0; k < N; k++) {
-      film[k] = 0; raise[k] = 0; this.icy[k] = 0; if (!state[k]) { mu[k] = T.dry; continue; } const c = B.slot[this.cls[k]]; let h = S[c].film; if (flows && !dep[k]) { let q = 0; for (let i = 0; i < C; i++) q += run[i] * B.rise[i][k]; if (q > 0) h += 1000 * (rough[c] * q / Math.sqrt(B.slope[k])) ** .6; } film[k] = h;
+      film[k] = 0; raise[k] = 0; this.icy[k] = 0; if (!state[k]) { mu[k] = shell[k] = T.dry; continue; } const c = B.slot[this.cls[k]]; let h = S[c].film; if (flows && !dep[k]) { let q = 0; for (let i = 0; i < C; i++) q += run[i] * B.rise[i][k]; if (q > 0) h += 1000 * (rough[c] * q / Math.sqrt(B.slope[k])) ** .6; } film[k] = h;
       if (white > 0) { raise[k] = white / 100; this.raised = true; } else if (ice && pond[k] > 0) { raise[k] = pond[k]; this.raised = true; }
-      mu[k] = hold[c](h + 1000 * pond[k]); this.icy[k] = this.iced ? 1 : 0;
+      const mm = h + 1000 * pond[k]; mu[k] = hold[c](mm); this.icy[k] = this.iced ? 1 : 0; shell[k] = Math.min(mu[k], hard[c](mm, this.iced));
     }
     // where every drop went, in mm times cells
     const bal = this.balance; bal.soaked = drunk; bal.ran = lost; bal.rain = B.known * P * hours; have.forEach((c, i) => { const n = B.count[i]; bal.soaked += n * S[i].took; bal.film += n * S[i].held; }); for (let d = 1; d <= D; d++) bal.pond += V[d];
@@ -84,11 +84,16 @@ export class Wet {
     if (white > .2) return same(pick('snow') * (w.temp > -1 ? T.snow.wet : 1)); const dry = pick(w.dust && m.dusty ? 'dusty' : 'dry'); if (w.temp <= 0) { const ice = line(T.ice, w.temp) * (.6 + .8 * w.grip), frost = pick('frost'); return mm => { this.iced = mm > K[1]; return this.iced ? ice : w.frost || mm > K[0] ? frost : dry; }; }
     const soil = T.soils.includes(name), base = soil ? line([[.3, dry], [.6, pick('damp')], [.95, pick('wet')]], this.sat[c]) : dry, L = [[Math.log(K[0]), base], [Math.log(K[1]), soil ? base : pick('damp')], [Math.log(K[2]), pick('wet')], [Math.log(K[3]), pick('flooded')]]; this.iced = false; return mm => mm <= K[0] ? base : line(L, Math.log(mm));
   }
+  /** Friction of a part of hard plastic or metal over the same water: trunk, legs, arms. It never holds better than a sliding rubber foot there, and no better at rest than sliding. */
+  hard(c) {
+    const T = TABLE, { w } = this, name = CLASSES[c], q = T.shell, on = q.hard.includes(name) ? 'hard' : 'loose', K = T.film[T.smooth.includes(name) ? 'smooth' : 'rough'], pick = ([a, b, c]) => w.grip < .5 ? a + 2 * w.grip * (b - a) : b + (2 * w.grip - 1) * (c - b);
+    const snow = pick(q.snow), ice = pick(q.ice), frost = pick(q.frost[on]), dry = pick(q.dry[on]); if (this.white > .2) return () => snow; return w.temp <= 0 ? (mm, iced) => iced ? ice : w.frost || mm > K[0] ? frost : dry : () => dry;
+  }
   at(x, y) { const g = this.g, i = clamp(Math.floor((x - g.x0) / g.cell), 0, g.nx - 1), j = clamp(Math.floor((y - g.y0) / g.cell), 0, g.ny - 1); return j * g.nx + i; }
   /** The ground with the snow or the frozen puddles on top, the surface a robot meets first. */
   surface() { if (!this.raised) return this.g; const z = this.g.z.slice(); for (let k = 0; k < z.length; k++) z[k] += this.raise[k]; return { ...this.g, z }; }
   /** The same ground in other weather, without working out again where water runs. floor: an even ground of the same size, which keeps surface, water and grip of every cell but not the edges of snow and ice. dry: hard and dry with the usual grip everywhere. */
-  twin(w = this.w, { floor, dry } = {}) { const o = new Wet(this.g, this.cls, this.basin); o.set(w); if (floor || dry) { o.raise.fill(0); o.raised = false; } if (floor) o.g = floor; if (dry) { o.mu.fill(TABLE.dry); for (const k of ['film', 'pond', 'icy', 'sat', 'deep']) o[k].fill(0); o.white = 0; o.ice = false; } return o; }
+  twin(w = this.w, { floor, dry } = {}) { const o = new Wet(this.g, this.cls, this.basin); o.set(w); if (floor || dry) { o.raise.fill(0); o.raised = false; } if (floor) o.g = floor; if (dry) { o.mu.fill(TABLE.dry); o.shell.fill(TABLE.dry); for (const k of ['film', 'pond', 'icy', 'sat', 'deep']) o[k].fill(0); o.white = 0; o.ice = false; } return o; }
   /** Does any foot sink with this weather on this ground? */
   get soft() { return this.white > 0 || this.basin.have.some(c => this.deep[c] > .001); }
 }
@@ -185,14 +190,14 @@ export const kept = (mm, face) => 1 - Math.min(1, mm / TABLE.sight.wet_mm) * (1 
 
 // ---------- all of it on one MuJoCo model
 export class Weather {
-  constructor(sim, w, wet, box) { this.sim = sim; this.wet = wet; this.box = box; const { m } = sim; this.EVERY = 5; this.k = 0; this.root = 1; const own = []; for (let i = 0; i < m.ngeom; i++) if (m.geom_bodyid[i] > 0) own.push(i); this.own = own; this.was = new Float64Array(2 * own.length); this.slid = new Uint8Array(own.length); for (let i = 0; i < m.ngeom; i++) if (m.geom_bodyid[i] === 0) m.geom_friction[3 * i] = .01; this.set(w); } // MuJoCo takes the larger friction of two things that touch: the ground steps back, the robot's parts carry the value of the cell they are over
+  constructor(sim, w, wet, box) { this.sim = sim; this.wet = wet; this.box = box; const { m } = sim; this.EVERY = 5; this.k = 0; this.root = 1; const own = []; for (let i = 0; i < m.ngeom; i++) if (m.geom_bodyid[i] > 0) own.push(i); this.own = own; const R = rubber(sim.mj, m, sim.d, sim.set); this.sole = Uint8Array.from(own, i => R ? R[i] : 1); /* which parts are rubber. A robot without feet or wheels: all of them */ this.was = new Float64Array(2 * own.length); this.slid = new Uint8Array(own.length); for (let i = 0; i < m.ngeom; i++) if (m.geom_bodyid[i] === 0) m.geom_friction[3 * i] = .01; this.set(w); } // MuJoCo takes the larger friction of two things that touch: the ground steps back, the robot's parts carry the value of the cell they are over
   set(w) { this.w = { ...CALM, ...w }; this.wind = new Wind(this.w, this.box, { leg: this.sim.set.leg, kind: this.sim.an.kind }, this.sim.g.over ?? this.sim.g); this.sim.soil?.change?.(); this.restart(); }
   /** The same gusts again, when the robot is set down anew. */
   restart() { this.wind.restart(); this.k = 0; this.slid.fill(0); this.own.forEach((g, i) => { for (const a of [0, 1]) this.was[2 * i + a] = this.sim.d.geom_xpos[3 * g + a]; }); this.feel(); }
-  /** Friction of every part from the cell it is over. On ice a part that rests holds better than one that slides: it lets go above 15 cm/s and holds again below 5. */
+  /** Friction of every part from the cell it is over: rubber for soles and tyres, hard plastic or metal for the rest. On ice a sole that rests holds better than one that slides: it lets go above 15 cm/s and holds again below 5. */
   feel() {
-    const { m, d, dt } = this.sim, F = m.geom_friction, P = d.geom_xpos, { wet, own, was, slid } = this, far = dt * this.EVERY; for (let n = 0; n < own.length; n++) {
-      const i = own[n], x = P[3 * i], y = P[3 * i + 1], k = wet.at(x, y); let u = wet.mu[k]; if (wet.icy[k]) { const v = Math.hypot(x - was[2 * n], y - was[2 * n + 1]) / far; if (v > .15) slid[n] = 1; else if (v < .05) slid[n] = 0; if (!slid[n]) u *= wet.stick; } was[2 * n] = x; was[2 * n + 1] = y; F[3 * i] = Math.max(.01, u);
+    const { m, d, dt } = this.sim, F = m.geom_friction, P = d.geom_xpos, { wet, own, was, slid, sole } = this, far = dt * this.EVERY; for (let n = 0; n < own.length; n++) {
+      const i = own[n], x = P[3 * i], y = P[3 * i + 1], k = wet.at(x, y); let u = sole[n] ? wet.mu[k] : wet.shell[k]; if (sole[n] && wet.icy[k]) { const v = Math.hypot(x - was[2 * n], y - was[2 * n + 1]) / far; if (v > .15) slid[n] = 1; else if (v < .05) slid[n] = 0; if (!slid[n]) u *= wet.stick; } was[2 * n] = x; was[2 * n + 1] = y; F[3 * i] = Math.max(.01, u);
     }
   }
   step() { // after every mj_step

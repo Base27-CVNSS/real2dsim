@@ -28,8 +28,11 @@ export const RANGE = { lean: [0, 1.2], kz: [0, 1], ks: [-.3, .9], ksd: [0, .3], 
 /** A lean that lasts longer than about this many seconds is a slope, not a fall: feet are placed against the rest only, or the robot would walk back down every hill. */
 export const HILL = 2;
 export const OFF = { on: 0, lean: 0, kz: 0, ks: 0, ksd: 0, dead: 0, shove: 1, low: 0, wide: 0, tau: .5, lim: .35 };
-/** Where the sliders stand before anything was tuned. */
+/** Where the sliders stand before anything was tuned, on geared motors. */
 export const FIRST = { on: 1, lim: .35, lean: .8, kz: .1, ks: .6, ksd: .11, dead: 1, shove: 1, low: .05, wide: .1, tau: 1.1 };
+/** And on hobby servos: found by tune() on a SpotMicro with DS3235 servos, rounded, then judged on 480 runs nothing was chosen on (five robots: three servos, 35 ms late, or as sold in shops). 219 of 240 shoves held, 95 with FIRST; 231 of 240 slopes, 239 with FIRST. A Go2 on geared motors climbs no slope with these. */
+export const SERVO = { on: 1, lim: .35, lean: .65, kz: .22, ks: .24, ksd: .22, dead: 1.15, shove: .3, low: .1, wide: .23, tau: .5 };
+export const first = servo => servo ? SERVO : FIRST;
 /** Longer legs swing slower: times go with this, speeds too. */
 export const pace = an => Math.sqrt(an.reach / .2);
 /** The highest speeds this gait is asked for: forward, sideways (m/s), turning (rad/s). */
@@ -75,13 +78,13 @@ export class Mpu {
   read(acc, gyro) { const { s, rnd } = this; let a = acc, w = gyro; if (this.how === 'unplugged') { a = [0, 0, G]; w = [0, 0, 0]; } if (this.how === 'turned') { a = [a[1], -a[0], a[2]]; w = [w[1], -w[0], w[2]]; } return { acc: a.map((v, i) => v + this.a0[i] + s.acc * rnd.n()), gyro: w.map((v, i) => v + this.g0[i] + s.gyro * rnd.n()) }; }
 }
 
-/** The blocks as a controller for sim.use(). It knows the MPU and its own clock, nothing else: not the speed, not the joints, not the ground. o: { block, how, seed, log } */
+/** The blocks as a controller for sim.use(). It knows the MPU and its own clock, nothing else: not the speed, not the joints, not the ground. saw: what the MPU said last. o: { block, how, seed, log } */
 export class Blocks {
   static reads = ['base_ang_vel', 'projected_gravity', 'command'];
   constructor(an, set, o = {}) { this.hz = 50; this.most = top(an); this.walk = new Walk(an, set, o.block ?? OFF); this.mpu = new Mpu(o.seed ?? 1, o.how); this.log = o.log; const A = Array.from({ length: 100 }, () => this.mpu.read([0, 0, G], [0, 0, 0])); this.walk.calibrate(A); this.log?.push({ still: A }); this.reset(); }
-  reset() { this.walk.start(); this.was = null; this.prev = null; this.jerk = this.n = 0; }
+  reset() { this.walk.start(); this.was = this.saw = null; this.prev = null; this.jerk = this.n = 0; }
   step(s, ask) {
-    const cmd = ask.map((v, i) => clip(v, this.most[i])), V = rot(s.R, s.v), a = this.was ? V.map((v, i) => (v - this.was[i]) / .02 + (i === 2 ? G : 0)) : [0, 0, G]; this.was = V; const m = this.mpu.read(rot(tr(s.R), a), s.w); this.walk.feel(m.acc, m.gyro); const out = this.walk.targets(cmd);
+    const cmd = ask.map((v, i) => clip(v, this.most[i])), V = rot(s.R, s.v), a = this.was ? V.map((v, i) => (v - this.was[i]) / .02 + (i === 2 ? G : 0)) : [0, 0, G]; this.was = V; const m = this.saw = this.mpu.read(rot(tr(s.R), a), s.w); this.walk.feel(m.acc, m.gyro); const out = this.walk.targets(cmd);
     if (this.prev) { this.jerk += out.reduce((t, v, i) => t + Math.abs(v - this.prev[i]), 0) / out.length / .02; this.n++; } this.prev = out; this.log?.push({ cmd, acc: m.acc, gyro: m.gyro, out }); return out;
   }
 }
