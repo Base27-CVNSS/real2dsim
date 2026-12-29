@@ -41,17 +41,18 @@ Ma sát và độ lún chưa đo. Ma sát đang để 0,8 cho mọi chỗ, mặt
 
 ## Các robot
 
-Trang có sẵn năm robot. Mỗi số là số lần đi hết lối của ANYmal trong bốn lần chạy. Bốn lần xuất phát lệch nhau vài cm và vài độ, mỗi lần có 90 giây mô phỏng.
+Trang có sẵn sáu robot. Mỗi số là số lần đi hết lối của ANYmal trong bốn lần chạy. Bốn lần xuất phát lệch nhau vài cm và vài độ, mỗi lần có 90 giây mô phỏng.
 
 | Robot | Đường nhựa | Bãi công trường | Lối lá rụng | Lối đá | Dốc rừng | Lối bãi gỗ |
 |---|---|---|---|---|---|---|
 | Unitree Go2, bốn chân, dáng đi mẫu của trang | 4 | 4 | 4 | 2 | 2 | 4 |
+| SpotMicro, bốn chân, dáng đi mẫu của trang | 4 | 3 | 4 | 4 | 0 | 4 |
 | Unitree G1, hình người, policy đã huấn luyện của [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground) | 3 | 0 | 0 | 0 | 0 | 0 |
 | Booster T1, hình người, policy đã huấn luyện của MuJoCo Playground | 4 | 0 | 0 | 0 | 0 | 4 |
 | Clearpath Husky A200, bốn bánh, bộ lái mẫu của trang | 4 | 1 | 4 | 4 | 0 | 3 |
 | Clearpath Jackal J100, bốn bánh, bộ lái mẫu của trang | 4 | 0 | 3 | 0 | 0 | 4 |
 
-Chạy lại bằng `STARTS=4 node test/robots.mjs`. Robot hình người thì ngã, còn xe thì kẹt do cấn gầm hoặc có bánh hổng khỏi đất.
+Chạy lại bằng `STARTS=4 node test/robots.mjs`. Các lượt này đều dùng động cơ không biết mệt, không biết nóng. File của SpotMicro không ghi lực động cơ dùng được nên trang tự đoán. Muốn xem nó chạy bằng servo và pin thật thì mở mục Động cơ. Robot hình người thì ngã, còn xe thì kẹt do cấn gầm hoặc có bánh hổng khỏi đất.
 
 Hai policy hình người được tác giả huấn luyện trên sàn phẳng hoặc hơi gồ ghề. Đưa robot hình người qua bốn sân kia là việc chưa ai làm ở đây, hợp làm đồ án.
 
@@ -64,6 +65,8 @@ Hai policy hình người được tác giả huấn luyện trên sàn phẳng 
 - Mở sơ đồ khối để thấy policy đọc gì, trả ra gì và sống nhờ đâu. Robot ngã thì bấm hỏi vì sao. Xem mục "Vì sao ngã?".
 - Gắn một trong mười cảm biến giả, từ HC-SR04 đến Hesai XT32. Góc nhìn, số tia và độ nhiễu lấy theo tài liệu hãng, số nào phải đoán thì có ghi. Trên map của bạn, cảm biến còn thấy các vật đã đặt, đúng theo hình mẫu 3D.
 - **[Experimental / Untested]** Robot bốn chân chưa có cảm biến lẫn policy thì gắn thử một con MPU-6050 giả, xem nó giúp được bao nhiêu, rồi tải mã Arduino về. Xem mục "Khối cảm biến".
+- **[Experimental / Untested]** Lắp servo, pin và mạch hạ áp thật cho robot, rồi thử quên nối GND hoặc chạy khi pin cạn xem chuyện gì xảy ra. Xem mục "Động cơ, pin và dây điện".
+- **[Experimental / Untested]** Chạy thử robot chở trên sân ABU Robocon 2027: gắp khối, leo dốc, đặt vào ô giao, có tính điểm. Xem mục "Robocon 2027".
 - Bật thời tiết, tự chỉnh hoặc bốc ngẫu nhiên từ ôn hòa tới khắc nghiệt: mưa ngấm xuống và đọng ở chỗ trũng, gió giật, tuyết, băng, sương mù. Độ bám, đất mềm, lực đẩy vào robot và cảm biến đổi theo. Không số nào đo tại các sân này: trong 105 số độ bám, 36 số có phép đo đã công bố cho loại bề mặt đó, 7 số đo bằng lốp xe, 62 số là ước lượng.
 - Rải thêm đá cản nhân tạo dọc lối đi (đá sỏi rải hoặc đá lở, mặc định tắt) theo mã seed, mật độ và kích cỡ để thử độ bền dáng đi và domain randomization. Từng khối đá là đa diện lồi bám sát độ dốc, cản vật lý trong MuJoCo, bị tia cảm biến và `height_scan` nhìn thấy, và tách riêng được trong “Vì sao ngã?”.
 - Tải sân về, huấn luyện bằng Python và MuJoCo trên máy mình. Policy nhận cùng những con số như trên trang, và bộ Python đọc được file `policy.json` trang lưu ra.
@@ -198,6 +201,54 @@ Những điểm chưa kiểm được:
 - Chưa mô phỏng servo trễ và rơ, thân rung theo động cơ, hay cú xô từ phía trước và phía sau.
 - Cân nặng bạn nhập được chia đều cho mọi phần. Thử dồn phần nặng thêm vào thân thì robot dùng MG996R vẫn đứng vững gần bằng ấy lượt, nhưng trang lại báo là khối làm hỏng dáng đi.
 
+## Động cơ, pin và dây điện
+
+**[Experimental / Untested]** Robot vừa mở lên dùng động cơ hoàn hảo: lúc nào cũng đủ lực, pin không cạn, máy không nóng. Mục Động cơ cho bạn thay bằng đồ mua được ngoài tiệm: servo hoặc động cơ, pin, mạch hạ áp và dây nối. Từ đó trang tính điện áp, dòng và nhiệt ở từng bước, nguồn cấp được bao nhiêu thì khớp khỏe bấy nhiêu. Phần lớn số liệu lấy từ tờ thông số của hãng. Số nào phải đoán thì ghi rõ trong bảng.
+
+Rồi bạn thử làm sai. Bảng dưới là SpotMicro nặng 5,3 kg, servo DS3235, pin 2S, chạy 30 giây trên đường nhựa:
+
+| Lỗi | Không tự bảo vệ | Có tự bảo vệ |
+|---|---|---|
+| Không lỗi | tiến được 1,5 m theo lối | y như vậy, không vướng gì |
+| Quên nối chung GND | servo quay loạn, ngã ở giây 6,8 | ngắt điện động cơ ở giây 1,5 |
+| Pin còn 5% | khớp buông 31 lần, vẫn lê được 1,3 m | nằm xuống ở giây 2,5 |
+| Mạch hạ áp 3 A cho cả 12 servo | khớp buông 1.716 lần, thân sụp dần rồi ngã ở giây 22 | nằm xuống ở giây 2,5 |
+| Lấy điện servo từ chân 5V của Arduino | áp tụt còn 0,13 V, ngã ở giây 23 | nằm xuống ở giây 2,5 |
+| Mạch điều khiển ăn chung nguồn với servo | mạch điều khiển khởi động lại, ngã ở giây 20 | nằm xuống ở giây 5,4 |
+| Cắm servo 7,4 V thẳng vào pin 3S | cháy ngay | cháy ngay |
+
+- Tự bảo vệ là mấy luật nằm trong bộ điều khiển. Pin yếu, áp sụt liên tục, mạch hạ áp quá dòng hay động cơ nóng thì robot đi chậm lại một nửa, sau đó nằm xuống và tắt động cơ. Điện hồi lại thì nó đứng dậy đi tiếp một lần, yếu nữa thì nằm hẳn.
+- Phải nằm hẳn xuống bụng vì khuỵu nửa chừng còn tốn điện hơn. Cũng con SpotMicro này, đứng gần thẳng chân hết 1,5 A, khuỵu còn 40% chiều cao thì hết 4,0 A.
+- Mất GND chung thì lệnh nào cũng có thể sai, kể cả lệnh nằm xuống. Chỉ còn cách ngắt nguồn động cơ. Robot thật cần một rơ-le hoặc công tắc riêng cho việc này.
+- Lắp servo thì trang đổi sang dáng đi đơn giản, chỉ ra lệnh góc, vì servo hobby chỉ nhận được chừng đó. Dáng này đi chậm trên đất gồ ghề: 30 giây tiến 1,5 m, trong khi dáng mẫu với động cơ hoàn hảo đi hết lối 13 m trong 49 giây. Lỗi không nằm ở nguồn điện, vì cho dáng đơn giản dùng động cơ hoàn hảo nó cũng không nhanh hơn.
+- "Vì sao ngã?" chỉ ra được lỗi do nguồn điện. Trang chạy lại cú ngã 12 lần với nguồn hoàn hảo rồi xem robot còn ngã không.
+
+Những điểm chưa kiểm được:
+
+- Chưa có lượt nào được so với robot, pin hay mạch hạ áp thật.
+- Số phỏng đoán: mức áp làm servo buông khớp (3,9 V), độ loạn khi thiếu GND, nhiệt độ làm servo cháy (130 °C), và pin gần cạn thì yếu đi bao nhiêu.
+- Cắm ngược cực, thiếu tụ, áp vọt khi động cơ phanh gấp, giắc quá nhỏ và bánh răng mòn chỉ có lời giải thích trong bảng, trang chưa mô phỏng.
+- Bộ Python chưa có phần này, động cơ trong đó vẫn hoàn hảo.
+
+## Robocon 2027
+
+**[Experimental / Untested]** Trang riêng `robocon.html`, có sân ABU Robocon 2027, 40 khối đất, 12 khối trời và quả bóng Mustika. Vật nào cũng gắp, đẩy, xếp và làm rơi được. Số đo lấy từ luật và phụ lục V1.1 (tháng 10/2026), ghi chung trong một file là `site/data/robocon_2027.json`. Đây không phải bản chính thức của ban tổ chức, và vòng trong nước có thể dùng luật khác.
+
+- Chưa có robot thì dùng xe chở mẫu. Xe dựng từ 11 con số như cân nặng, cỡ bánh, hành trình nâng, lực kẹp. Bạn đổi số, xem xe có lọt luật về cỡ và cân nặng không, rồi tải về dạng URDF.
+- Có robot rồi thì mở URDF của bạn, miễn là xe chạy bằng bánh. Mỗi khớp còn lại có một thanh trượt, riêng cột nâng và càng kẹp có thêm nút bấm và phím R, F, G.
+- Chọn động cơ bánh, pin và mạch hạ áp 5 V theo đồ thật. Trang cộng cân nặng, lực đẩy, dòng và nhiệt, rồi báo khi lựa chọn phạm luật về điện áp hay cân nặng.
+- Trang chấm phần việc của robot chở: buông khối nằm gọn trong ô giao thì được 5 điểm. Trang cũng báo khi khối rơi mất trên sàn, khi xe lấn vùng cấm, vươn quá cỡ hoặc mang quá số khối.
+- Thêm đồ của bạn bằng file `.zip` hoặc thư mục có file MuJoCo `.xml` kèm hình `.obj`, `.stl`. Vật rời, cửa, nút bấm trong đó gắp, đẩy, bấm được. Động cơ có sẵn trong file thì để tắt.
+
+Trong 180 giây, người lái mẫu giao được 7 khối, tức 35 điểm. Gặp khối to nhất mà luật cho phép thì còn 5 khối, vì cạnh mỗi ngón kẹp chỉ hở vài milimét nên xe phải canh thẳng rồi mới vào.
+
+Những điểm chưa kiểm được:
+
+- Chưa ai đem kết quả ở đây so với robot thật hay sân thật. Ma sát của sàn, thùng carton và má kẹp là số phỏng đoán, bạn sửa được. Độ nảy của bóng và mức hao khi bánh, bóng lăn cũng là phỏng đoán, nằm trong file số liệu.
+- Xe mẫu rẽ bằng cách trượt bánh. Bánh mecanum, bánh omni, khung swerve và giác hút chưa có.
+- Chưa có robot xây. Trang có thể coi như nó lấy khối đi sau 4 giây. Xây tháp, khối trời, Mustika, làm lại và va chạm với đội bạn thì trang chưa chấm.
+- Luật không nói rõ lúc đặt khối mà bánh còn trên dốc thì có tính là chạm sàn không. Trang vẫn cộng điểm và nhắc bạn.
+
 ## Chỗ chưa tốt
 
 - Robot không nhận lệnh 10 giây thì trang tạm dừng nó và ghi rõ. Policy của G1 không đứng yên được: nó trôi dần, khoảng 15 đến 21 giây thì ngã ở mép lối đi.
@@ -229,7 +280,7 @@ Những điểm chưa kiểm được:
 
 | Thư mục | Có gì |
 |---|---|
-| `site/` | Trang web, sáu sân tập, năm robot |
+| `site/` | Trang web, sáu sân tập, sáu robot |
 | `server/` | Cổng MCP và phần tải về, chạy bằng Node hoặc Cloudflare Workers |
 | `kit/` | Môi trường Python nằm trong mỗi gói tải về |
 | `test/`, `tools/` | Bài kiểm tra, các đoạn mã chuyển đổi robot |

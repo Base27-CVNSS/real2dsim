@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<!--
+  Copyright (c) 2026 Phan Tran Anh Quan (Jokejoker-designer)
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      https://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+-->
+<html lang="en" class="robocon" data-level="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-vi="Robocon 2027: gắp khối, leo dốc, giao khối ngay trong trình duyệt">Robocon 2027: grip, climb and deliver in your browser</title>
+<meta name="description" content="Try a transporter robot on the ABU Robocon 2027 field: grip a block, climb the ramp, deliver it. MuJoCo runs in the browser. Not an official model.">
+<meta name="theme-color" content="#17281f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%2317281f'/%3E%3Cpath d='M3 23l8-7 6 3 12-11' fill='none' stroke='%23f7c325' stroke-width='3.5'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar">
+  <h1><a href="./">real2Dsim</a> <span>Robocon</span></h1>
+  <nav aria-label="What is loaded" data-vi-label="Đang dùng gì">
+    <button type="button" data-tab="robot" aria-controls="panel"><span>Robot</span><b id="isRobot" data-vi="Đang tải">Loading</b></button>
+    <button type="button" data-tab="power" aria-controls="panel"><span data-vi="Động cơ">Motors</span><b id="isPower">M3508</b></button>
+    <button type="button" data-tab="field" aria-controls="panel"><span data-vi="Sân 2027">2027 field</span><b id="isField" data-vi="Đội xanh">Blue team</b></button>
+    <button type="button" data-tab="things" aria-controls="panel"><span data-vi="Đồ vật">Things</span><b id="isThings" data-vi="Khối và bóng">Blocks, ball</b></button>
+    <button type="button" data-tab="judge" aria-controls="panel"><span data-vi="Trọng tài">Referee</span><b id="isJudge" data-vi="Chưa chạy">Not started</b></button>
+  </nav>
+  <button type="button" id="tongue"><span></span><abbr></abbr></button>
+</header>
+
+<main id="stage" aria-label="3D view" data-vi-label="Khung nhìn 3D">
+  <canvas id="view" aria-label="The field and the robot in 3D. Drag to turn, scroll to zoom." data-vi-label="Sân và robot dạng 3D. Kéo để xoay, cuộn để phóng to."></canvas>
+  <button type="button" id="whole" data-vi="Xem cả sân">Whole field</button>
+  <div id="load" role="status"><p id="loadText" data-vi="Đang dựng sân">Building the field</p><i><b id="loadBar"></b></i></div>
+  <div id="hint" role="status" hidden></div>
+</main>
+
+<section id="run" aria-label="Controls and readings" data-vi-label="Điều khiển và số đo">
+  <div id="keys">
+    <button type="button" id="auto" class="go" data-on="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M7 4.5v15l12-7.5z"/><path class="stop" d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg><span id="autoText" data-vi="Chạy mẫu">Sample run</span></button>
+    <button type="button" id="again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7.5 7.5 0 1 0 2.4-5.5M7.5 2.5v4.2h4.2"/></svg><span data-vi="Về vạch xuất phát">Back to start</span></button>
+  </div>
+  <p id="line" role="status"><b id="mState" data-is="wait" data-vi="Đang tải">Loading</b> <span id="mNote"></span></p>
+  <div id="meter">
+    <dl>
+      <div><dt data-vi="Điểm">Points</dt><dd><span id="mPoints">0</span></dd></div>
+      <div><dt data-vi="Đã giao">Delivered</dt><dd><span id="mBlocks">0</span></dd></div>
+      <div><dt data-vi="Còn lại">Time left</dt><dd><span id="mTime">3:00</span></dd></div>
+    </dl>
+  </div>
+  <div id="hands" role="group" aria-label="Lift and gripper" data-vi-label="Cột nâng và càng kẹp">
+    <button type="button" data-jog="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span data-vi="Nâng">Lift</span><kbd>R</kbd></button>
+    <button type="button" data-jog="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span data-vi="Hạ">Lower</span><kbd>F</kbd></button>
+    <button type="button" id="grip" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14M19 5v14M9 9h6v6H9z"/></svg><span data-vi="Kẹp">Grip</span><kbd>G</kbd></button>
+  </div>
+  <div id="pad" role="application" aria-label="Drive stick: up to go forward, down to go back, sideways to turn" data-vi-label="Cần lái: đẩy lên để tiến, kéo xuống để lùi, gạt ngang để quay"><span data-key="W" data-vi="tiến">go</span><span data-key="S" data-vi="lùi">back</span><span data-key="A" data-vi="trái">left</span><span data-key="D" data-vi="phải">right</span><i id="knob"></i></div>
+</section>
+
+<aside id="panel" aria-labelledby="title" hidden>
+  <div id="head"><h2 id="title" tabindex="-1"></h2><button type="button" id="close" aria-label="Close the panel" data-vi-label="Đóng bảng"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button></div>
+  <div id="body"></div>
+</aside>
+
+<input type="file" id="files" aria-label="Robot or object files" data-vi-label="File robot hoặc đồ vật" multiple hidden>
+<div id="over" hidden><p data-vi="Thả robot hoặc gói đồ vật vào đây">Drop a robot or an object pack here</p></div>
+<noscript>The simulation needs JavaScript. Trang cần JavaScript để chạy mô phỏng.</noscript>
+<script type="module" src="robocon.js"></script>
+</body>
+</html>

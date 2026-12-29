@@ -41,17 +41,18 @@ Friction and softness were not measured. Friction is 0.8 everywhere, and the gro
 
 ## The robots
 
-Five come with the page. The numbers say how many of four runs reach the end of the ANYmal's path. The four runs start a few centimetres and degrees apart, and each has 90 simulated seconds.
+Six come with the page. The numbers say how many of four runs reach the end of the ANYmal's path. The four runs start a few centimetres and degrees apart, and each has 90 simulated seconds.
 
 | Robot | Hillside road | Construction site | Leaf-covered path | Rocky forest path | Forest slope | Forest timber yard |
 |---|---|---|---|---|---|---|
 | Unitree Go2, four legs, our sample gait | 4 | 4 | 4 | 2 | 2 | 4 |
+| SpotMicro, four legs, our sample gait | 4 | 3 | 4 | 4 | 0 | 4 |
 | Unitree G1, humanoid, a trained policy from [MuJoCo Playground](https://github.com/google-deepmind/mujoco_playground) | 3 | 0 | 0 | 0 | 0 | 0 |
 | Booster T1, humanoid, a trained policy from MuJoCo Playground | 4 | 0 | 0 | 0 | 0 | 4 |
 | Clearpath Husky A200, four wheels, our sample driver | 4 | 1 | 4 | 4 | 0 | 3 |
 | Clearpath Jackal J100, four wheels, our sample driver | 4 | 0 | 3 | 0 | 0 | 4 |
 
-Repeat it with `STARTS=4 node test/robots.mjs`. The humanoids fall, and the vehicles get stuck with the belly on a bump or a wheel in the air.
+Repeat it with `STARTS=4 node test/robots.mjs`. All of them ran with motors that never get tired or hot. The SpotMicro file gives no usable motor strength, so the page guessed it. To see that robot with real servos and a battery, open Motors. The humanoids fall, and the vehicles get stuck with the belly on a bump or a wheel in the air.
 
 The two humanoid policies were trained by their authors on flat or slightly rough floor. Getting a humanoid across the other four grounds is open work, and a good student project.
 
@@ -64,6 +65,8 @@ The two humanoid policies were trained by their authors on flat or slightly roug
 - Open the block diagram to see what your policy reads, what it gives back and what it lives on. When the robot falls, ask why. See "Why did it fall?".
 - Attach one of ten simulated sensors, from an HC-SR04 to a Hesai XT32. Fields of view, ray counts and noise follow the makers' data sheets. The numbers we had to guess are marked. On your own map they also see the objects placed on it, by the shape of each 3D model.
 - **[Experimental / Untested]** Give a four-legged robot without sensors or a policy a simulated MPU-6050, see how much it helps, and take the Arduino code home. See "Sensor blocks".
+- **[Experimental / Untested]** Give the robot real servos, a battery and a regulator, then leave out the common ground or run it on an empty battery and watch what happens. See "Motors, battery and wiring".
+- **[Experimental / Untested]** Try a transporter on the ABU Robocon 2027 field: grip a block, climb the ramp, deliver it, see the points. See "Robocon 2027".
 - Turn on the weather, set by hand or drawn at random from mild to extreme: rain that soaks in and stands in the hollows, wind with gusts, snow, ice and fog. Grip, soft ground, the push on the robot and the sensors change with it. Nothing was measured on these grounds: of 105 grip values, 36 have a published measurement for that kind of surface, 7 were measured with tyres and 62 are estimates.
 - Scatter synthetic rock obstacles along the path (scattered cobbles or rockfall debris, off by default) by seed, density and scale for domain randomization and stress-testing. Rocks are strictly convex meshes seated into the local slope, colliding in MuJoCo, seen by simulated sensors and `height_scan`, and separable in "Why did it fall?".
 - Download a ground and train at home in Python with MuJoCo. The package gives a policy the same numbers as the page, and reads the `policy.json` that the page saves.
@@ -198,6 +201,54 @@ Not checked yet:
 - Late and loose servos, a body that shakes with its motors, and shoves from the front or behind are not simulated.
 - The page spreads a weight you typed evenly. With the extra weight in the body, the MG996R robot stayed up about as often, but the page then said that the block spoils the gait.
 
+## Motors, battery and wiring
+
+**[Experimental / Untested]** A robot on the page starts with perfect motors: full strength at any moment, never empty, never hot. The Motors panel swaps them for parts you can buy. Pick a servo or a motor, a battery, a regulator and the wire between them. The page then works out voltage, current and heat at every step, and a joint gets only the strength the supply can give it. Most numbers come from the makers' data sheets. The panel lists the ones we had to guess.
+
+Then try a design mistake. These are runs of the SpotMicro at 5.3 kg with DS3235 servos and a 2S battery, 30 seconds on the hillside road:
+
+| Mistake | Without protection | With protection |
+|---|---|---|
+| None | gets 1.5 m along the path | the same, it stays out of the way |
+| No common ground between computer and motor supply | servos twist at random, it falls after 6.8 s | motors cut off after 1.5 s |
+| Battery at 5% | joints let go 31 times, still gets 1.3 m along the path | lies down after 2.5 s |
+| 3 A regulator for all 12 servos | joints let go 1,716 times, it sinks and falls after 22 s | lies down after 2.5 s |
+| Servos fed from the 5V pin of an Arduino | 0.13 V at the lowest, falls after 23 s | lies down after 2.5 s |
+| Computer on the same regulator as the servos | the computer restarts, it falls after 20 s | lies down after 5.4 s |
+| 7.4 V servos straight on a 3S battery | servos burn at once | servos burn at once |
+
+- Protection is a set of rules in the controller. When the cells run low, the voltage keeps dipping, the regulator is overloaded or a motor gets hot, the robot walks at half speed, then lies down and switches its motors off. If the supply recovers it gets up once and tries again. The second time it stays down.
+- It lies flat on the belly because crouching costs more. The same SpotMicro draws 1.5 A standing almost straight and 4.0 A crouched to 40% of its height.
+- Without a common ground no command gets through properly, so "lie down" may not arrive either. The only rule left is to cut the motor supply. A real robot needs a relay or a switch for that.
+- With servos the page switches to a simpler gait that only sends angles, because that is all a hobby servo takes. It is slow on rough ground: 1.5 m in 30 seconds here, while the sample gait with perfect motors finishes the 13 m path in 49. The supply is not the reason. The simple gait is no faster with perfect motors.
+- "Why did it fall?" can name the supply as the cause. It repeats the fall 12 times with a perfect supply and looks whether the robot still falls.
+
+Not checked yet:
+
+- No run has been compared with a real robot, battery or regulator.
+- Guesses: the voltage at which a servo lets go (3.9 V), how wild it gets without a common ground, the temperature at which it burns (130 °C), and how much weaker a nearly empty battery is.
+- Swapped plus and minus, missing capacitors, the voltage kick of a motor that brakes hard, plugs that are too small and worn gears are described in the panel and not simulated.
+- The Python kit does not have this yet. Its motors are perfect.
+
+## Robocon 2027
+
+**[Experimental / Untested]** A page of its own, `robocon.html`, with the ABU Robocon 2027 field, 40 Earth Blocks, 12 Sky Blocks and the Mustika ball. All of them can be gripped, pushed, stacked and dropped. The sizes come from the Rulebook and the Appendix V1.1 of October 2026 and sit in one file, `site/data/robocon_2027.json`. This is not an official model, and national rounds may use other rules.
+
+- Start with the sample transporter. It is made from 11 numbers, such as weight, wheel size, lift travel and gripping force. Change them, check the robot against the size and weight rules, and download it as URDF.
+- Or open your own URDF. It has to run on wheels. Every other joint gets a slider, and the lift and the gripper also get buttons and keys (R, F and G).
+- Pick wheel motors, a battery and a 5 V regulator from real parts. The page adds up weight, pushing force, current and heat, and says when a choice breaks the voltage or weight rules.
+- The page keeps the score of the transporter: 5 points for each block that is let go inside the Transfer Area. It also reports a block lost on the floor, a robot that reaches over a forbidden area, and one that stretches too far or carries too many blocks.
+- Add your own things as a `.zip` or a folder with a MuJoCo `.xml` file and its `.obj` or `.stl` shapes. Loose parts, doors and buttons can be gripped, pushed and pressed. Motors in the file stay switched off.
+
+In a match of 180 seconds the sample driver brings 7 blocks, or 35 points. With the largest blocks the rules allow it brings 5, because only a few millimetres are left beside each finger and it has to aim first.
+
+Not checked yet:
+
+- Nothing here has been compared with a real robot or a real field. Friction of the floor, the cardboard and the gripper pads is a guess you can change. So are the numbers for how a ball bounces and how fast wheels and balls roll to a stop; those sit in the data file.
+- The sample steers by skidding. Mecanum and omni wheels, swerve drives and suction cups are not simulated.
+- There is no builder robot. The page can pretend that one takes each block away after 4 seconds. Towers, Sky Blocks, the Mustika, retries and contact with the other team are not judged.
+- The rules do not say whether a wheel on the ramp still counts as touching the ground when a block is put down. The page gives the points and tells you.
+
 ## Known limits
 
 - A robot that gets no command for 10 seconds is paused, and the page says so. The G1 policy cannot stand still: it drifts, and after 15 to 21 seconds it falls off the edge of the path.
@@ -229,7 +280,7 @@ Not checked yet:
 
 | Folder | Contents |
 |---|---|
-| `site/` | The page, the six grounds, the five robots |
+| `site/` | The page, the six grounds, the six robots |
 | `server/` | MCP and downloads, for Node and for Cloudflare Workers |
 | `kit/` | The Python environment that goes into each download |
 | `test/`, `tools/` | Checks, and the scripts that converted the robot models |

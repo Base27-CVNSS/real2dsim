@@ -17,17 +17,17 @@ const choose = (n, k) => { let v = 1; for (let i = 0; i < k; i++) v = v * (n - i
 export function luck(a, n, b, m) { let s = 0; for (let k = a; k <= Math.min(n, a + b); k++) if (a + b - k <= m) s += choose(n, k) * choose(m, a + b - k); return s / choose(n + m, a + b); }
 const dice = s => () => (s = Math.imul(s ^ s >>> 15, s | 1), s ^= s + Math.imul(s ^ s >>> 7, s | 61), ((s ^ s >>> 14) >>> 0) / 4294967296);
 
-/** What can be taken out, and what stands there instead. floor: an even floor. dry: hard, dry, usual grip. w: other weather. motors, others: other layers. sheet: the robot as it came, without the student's numbers. open: the policy sees everything again. hush: it is told the true numbers. pace: a share of the speed asked for. */
+/** What can be taken out, and what stands there instead. floor: an even floor. dry: hard, dry, usual grip. w: other weather. motors, others: other layers. sheet: the robot as it came, without the student's numbers. open: the policy sees everything again. supply: the voltage at the motors never moves. hush: it is told the true numbers. pace: a share of the speed asked for. */
 export const SWAPS = {
-  delay: { motors: { delay: 0 } }, torque: { motors: { torque: 1 } }, stiffness: { motors: { stiffness: 1 } }, hidden: { open: true }, noise: { hush: true }, sheet: { sheet: true }, others: { others: true }, surface: { dry: true }, wind: { w: w => ({ ...w, wind: 0 }) }, obstacles: { noObs: true }, shape: { floor: true },
-  all: { floor: true, noObs: true, dry: true, w: w => ({ ...w, wind: 0 }), motors: PLAIN, others: true, sheet: true, open: true, hush: true },
+  delay: { motors: { delay: 0 } }, torque: { motors: { torque: 1 } }, stiffness: { motors: { stiffness: 1 } }, hidden: { open: true }, noise: { hush: true }, sheet: { sheet: true }, others: { others: true }, supply: { supply: true }, surface: { dry: true }, wind: { w: w => ({ ...w, wind: 0 }) }, obstacles: { noObs: true }, shape: { floor: true },
+  all: { floor: true, noObs: true, dry: true, w: w => ({ ...w, wind: 0 }), motors: PLAIN, others: true, sheet: true, open: true, hush: true, supply: true },
   water: { w: w => ({ ...w, rain: 0, minutes: 0, after: 0, now: null }) }, cold: { w: w => ({ ...w, temp: 15, snow: 0, frost: 0 }) }, loose: { w: w => ({ ...w, soft: 0 }) }, dust: { w: w => ({ ...w, dust: 0 }) },
   slow: { pace: .5 }, strong: { motors: { torque: 2 } }, best: { w: w => ({ ...w, grip: 1 }) }, // best: the highest grip anyone has published for this surface in this weather
 };
 const LAYER = ['delay', 'torque', 'stiffness'];
 /** Which parts differ from their clean state in a run, so that taking them out means something. */
-export function suspects({ tape, wet, soil, plainer, g }) {
-  const all = [tape.layers, ...tape.events.filter(e => e.layers).map(e => e.layers)], W = tape.w ? [tape.w, ...tape.events.filter(e => e.w).map(e => e.w)] : [], out = LAYER.filter(k => all.some(l => l.motors[k] !== PLAIN[k])); if (all.some(l => l.hidden?.length)) out.push('hidden'); if (all.some(l => l.noise?.from)) out.push('noise'); if (plainer) out.push('sheet'); if (all.some(l => l.others.kind === 'code')) out.push('others');
+export function suspects({ tape, wet, soil, plainer, g, opt }) {
+  const all = [tape.layers, ...tape.events.filter(e => e.layers).map(e => e.layers)], W = tape.w ? [tape.w, ...tape.events.filter(e => e.w).map(e => e.w)] : [], out = LAYER.filter(k => all.some(l => l.motors[k] !== PLAIN[k])); if (all.some(l => l.hidden?.length)) out.push('hidden'); if (all.some(l => l.noise?.from)) out.push('noise'); if (plainer) out.push('sheet'); if (all.some(l => l.others.kind === 'code')) out.push('others'); if (opt?.setup?.power) out.push('supply');
   if (soil || (wet && tape.w)) out.push('surface'); if (W.some(w => w.wind > 0)) out.push('wind'); if (g?.obstacles?.length) out.push('obstacles'); return [...out, 'shape'];
 }
 /** Which parts of the weather made the surface what it is. */
@@ -52,9 +52,9 @@ const bits = mj => { const v = mj.mjtState.mjSTATE_INTEGRATION; return v.value ?
 /** The numbers of MuJoCo that decide what comes next. */
 export function state(s) { const { mj, m, d } = s, b = new mj.DoubleBuffer(mj.mj_stateSize(m, bits(mj))); try { mj.mj_getState(m, d, b, bits(mj)); return { x: Float64Array.from(b.GetView()), force: Float64Array.from(d.actuator_force), mu: Float64Array.from(m.geom_friction), geom: Float64Array.from(d.geom_xpos) }; } finally { b.delete(); } }
 function back(s, o) { const { mj, m, d } = s; mj.mj_setState(m, d, o.x, bits(mj)); d.actuator_force.set(o.force); d.geom_xpos.set(o.geom); m.geom_friction.set(o.mu); }
-function shoot(s) { const own = fixed(s), sim = {}, w = s.weather; for (const k of SIM) sim[k] = copy(s[k], own); return { ...state(s), k: s.k, at: [s.d.qpos[0], s.d.qpos[1], Math.atan2(s.state.R[3], s.state.R[0])], sim, ctl: s.ctl && copy({ ...s.ctl }, own), queue: copy(s.motors.queue, own), weather: w && copy({ k: w.k, was: w.was, slid: w.slid, dice: w.wind.dice, s: w.wind.s, v: w.wind.v, F: w.wind.F, part: w.wind.part }, own) }; }
+function shoot(s) { const own = fixed(s), sim = {}, w = s.weather; for (const k of SIM) sim[k] = copy(s[k], own); return { ...state(s), k: s.k, at: [s.d.qpos[0], s.d.qpos[1], Math.atan2(s.state.R[3], s.state.R[0])], sim, ctl: s.ctl && copy({ ...s.ctl }, own), queue: copy(s.motors.queue, own), power: s.power?.save(), weather: w && copy({ k: w.k, was: w.was, slid: w.slid, dice: w.wind.dice, s: w.wind.s, v: w.wind.v, F: w.wind.F, part: w.wind.part }, own) }; }
 function resume(s, o, swap) { // the same moment again; the changed part is changed from here on
-  back(s, o); const own = fixed(s); for (const k of SIM) s[k] = copy(o.sim[k], own); if (s.ctl) Object.assign(s.ctl, copy(o.ctl, own)); if (swap.motors?.delay === undefined) s.motors.queue = copy(o.queue, own);
+  back(s, o); const own = fixed(s); for (const k of SIM) s[k] = copy(o.sim[k], own); if (s.ctl) Object.assign(s.ctl, copy(o.ctl, own)); if (swap.motors?.delay === undefined) s.motors.queue = copy(o.queue, own); if (s.power && o.power) { s.power.load(o.power); if (s.power.ideal) s.power.steady(); }
   const w = s.weather; if (w && o.weather) { const { k, was, slid, ...wind } = copy(o.weather, own); Object.assign(w, { k, was, slid }); Object.assign(w.wind, wind); if (!(w.w.wind > 0)) s.d.xfrc_applied.fill(0); if (swap.w || swap.dry) w.feel(); }
 }
 
@@ -98,7 +98,7 @@ export class Bench {
   /** One run. shake: 0 = exactly as it was, else the number of a small disturbance. from: null = from where the robot was set down, a stored moment, or { down } = stands anew at the place of that moment. */
   * run(id, shake, from, rec) {
     const { s, wet, same } = this.scene(id), swap = /** @type {any} */ (SWAPS[id] || {}), { tape, events } = this, W = w => swap.w ? swap.w(w) : w, L = l => ({ guide: l.guide, others: swap.others ? { kind: 'hold' } : l.others, motors: { ...l.motors, ...swap.motors }, hidden: swap.open ? [] : l.hidden, noise: swap.hush ? null : l.noise }), slow = v => swap.pace ? v.map(q => q * swap.pace) : v, twin = w => this.wet.twin(W(w), { floor: swap.floor ? this.floor : null, dry: swap.dry }), steered = l => l.guide.kind !== 'path' && l.guide.kind !== 'code', down = from?.down, k0 = from ? (down || from).k : 0; let i = 0, now = tape.layers, w = tape.w, cmd = null, late = false;
-    while (i < events.length && events[i].k < k0) { const e = events[i++]; if (e.layers) now = e.layers; if (e.w) { w = e.w; late = true; } if (e.cmd) cmd = e.cmd; } s.pace = swap.pace ?? null;
+    while (i < events.length && events[i].k < k0) { const e = events[i++]; if (e.layers) now = e.layers; if (e.w) { w = e.w; late = true; } if (e.cmd) cmd = e.cmd; } s.pace = swap.pace ?? null; if (s.power) s.power.ideal = !!swap.supply;
     if (s.weather) { s.weather.wet = late ? twin(w) : wet; s.weather.set(W(w)); } this.mind(s); if (from && !down) { dress(s, L(now)); resume(s, from, swap); cover(s, L(now).hidden); noisy(s, L(now).noise); } else { s.place(...(down ? down.at : tape.at)); this.mind(s); dress(s, L(now)); if ((id == null || same) && !down && !swap.dry && !swap.w) back(s, tape.state); }
     if (cmd && steered(now)) s.cmd = slow(cmd); const add = down ? down.k : 0, { d } = s, n = s.n, nq = 7 + n; if (shake) { nudge(s, shake); s.ctl?.noise?.reset(shake); } rec?.open(s, add); // other errors in every run: a fall that needs one particular draw is bad luck
     const was = new Map(), film = [], lamps = [], spots = [], hard = new Float64Array(n); let N = 0, slips = 0, fulls = 0, steps = 0;

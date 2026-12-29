@@ -32,9 +32,10 @@ They are in `site/frame.js`. Give them text and they bring the spacing, the bord
 | `gear(L)` | Photos of real parts side by side, in the order the signal takes them, each with its name and two or three words |
 | `credits(L)` | Whose photos they are, in the last fold of the panel |
 | `versus(heads, L)` | The same thing measured two ways. The last column is the one to read |
+| `compare(kind, heads, L)` | Parts to choose from, one per row, with what each gives and costs. The row is the button |
 | `working(text, share, ids, stop)` | Work that takes a while, with a bar and a way to stop it |
 
-These classes were there before and stay in use: `.go` for the yellow button (`.go.lead` for a wide one), `.row` for buttons beside each other, `.segment` for two to four choices, `.pick` for a long list, `.field` for something to type or choose, `.slide` for a number to drag, `.facts` for a few figures, `.fine` for small print. `fold()` hides what most visitors do not need.
+These classes were there before and stay in use: `.go` for the yellow button (`.go.lead` for a wide one), `.row` for buttons beside each other, `.segment` for two to four choices (`.segment.stack` puts longer ones below each other), `.pick` for a long list, `.field` for something to type or choose, `.slide` for a number to drag, `.facts` for a few figures, `.fine` for small print. `fold()` hides what most visitors do not need.
 
 If nothing fits, add a frame to `site/frame.js` and a line to this table. Do not style a single panel.
 

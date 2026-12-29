@@ -83,9 +83,14 @@ licenses and are NOT relicensed under MPL-2.0 or Apache-2.0:
   Source: https://github.com/clearpathrobotics/clearpath_common
   License: BSD-3-Clause (see LICENSE in each robot folder).
 
-- SpotMicro Test Model (test/robots/spotmicro/)
+- SpotMicro Model (site/robots/spotmicro/, unchanged original in
+  test/robots/spotmicro/)
   Copyright (c) 2020 mike4192
-  License: MIT (see test/robots/spotmicro/LICENSE).
+  Source: https://github.com/mike4192/spotMicro
+  Frame designed by KDY0523 (https://www.thingiverse.com/thing:3445283),
+  URDF by Florian Wilk, both as credited in the README of that project.
+  Changed here: thinner meshes and new inertias (tools/build_spotmicro.mjs).
+  License: MIT (see LICENSE in each robot folder).
 
 - Procedural Trees and Bushes (site/assets/*)
   Copyright (c) 2026 SamG-Coder and contributors (ProcThreeTree)

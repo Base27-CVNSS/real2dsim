@@ -17,9 +17,9 @@
 import { readFileSync, readdirSync } from 'node:fs';
 const at = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'), css = at('site/style.css').replace(/\/\*[\s\S]*?\*\//g, ''), root = css.indexOf(':root {'), end = css.indexOf('\n}', root), rules = css.slice(end), design = at('DESIGN.md');
 let bad = 0; const check = (name, wrong) => { if (wrong.length) bad++; console.log(`${wrong.length ? 'FAIL' : 'ok  '} ${name}${wrong.length ? `: ${wrong.join(', ')}` : ''}`); };
-const files = readdirSync(new URL('../site/', import.meta.url)).filter(f => f.endsWith('.js')), all = files.map(f => at(`site/${f}`)).join('\n') + readdirSync(new URL('../site/lib/', import.meta.url)).filter(f => f.endsWith('.js')).map(f => at(`site/lib/${f}`)).join('\n') + at('site/index.html');
+const files = readdirSync(new URL('../site/', import.meta.url)).filter(f => f.endsWith('.js')), all = files.map(f => at(`site/${f}`)).join('\n') + readdirSync(new URL('../site/lib/', import.meta.url)).filter(f => f.endsWith('.js')).map(f => at(`site/lib/${f}`)).join('\n') + at('site/index.html') + at('site/robocon.html');
 // panels built from the frames. Add a new one here.
-const NEW = ['frame.js', 'blocks.js', 'checklist.js'];
+const NEW = ['frame.js', 'blocks.js', 'checklist.js', 'robocon_panels.js', 'supply.js', 'robocon_power.js'];
 
 check('colours below the tokens', root < 0 || end < root ? ['no :root block'] : rules.match(/#[0-9a-f]{3,8}\b(?=[^{}]*\})|\b(?:oklch|oklab|rgba?|hsla?)\(/gi) || []);
 check('tokens that do not exist', [...new Set([...rules.matchAll(/var\((--[\w-]+)\)/g)].map(m => m[1]))].filter(v => !css.includes(`${v}:`) && !all.includes(`'${v}'`)));
