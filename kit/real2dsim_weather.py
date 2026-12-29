@@ -29,6 +29,8 @@ import hashlib
 import heapq
 import json
 import math
+import os
+import zipfile
 from pathlib import Path
 
 import mujoco
@@ -140,18 +142,26 @@ class Basin:
         self.slot[self.have] = range(len(self.have))
         key = hashlib.sha256(b"1" + self.z.tobytes() + (state > 0).tobytes() + self.cls.tobytes()).hexdigest()
         if keep and Path(keep).exists():
-            with np.load(keep) as f:
-                if str(f["key"]) == key:
-                    for n in self.KEEP:
-                        setattr(self, n, f[n])
-                    self.D = len(self.cap) - 1
-                    return
+            try:
+                with np.load(keep) as f:
+                    if str(f["key"]) == key:
+                        for n in self.KEEP:
+                            setattr(self, n, f[n])
+                        self.D = len(self.cap) - 1
+                        return
+            except (OSError, ValueError, KeyError, EOFError, zipfile.BadZipFile):
+                pass  # a broken file is made again
         self.work(state.ravel() > 0)
         if keep:
-            try:
-                np.savez_compressed(keep, key=key, **{n: getattr(self, n) for n in self.KEEP})
-            except OSError:
-                pass  # a folder that cannot be written to only costs time
+            own = Path(keep).with_name(f"{Path(keep).stem}_{os.getpid()}.npz")
+            try:  # written aside and then moved into place, so that a program beside this one never reads half a file
+                np.savez_compressed(own, key=key, **{n: getattr(self, n) for n in self.KEEP})
+                os.replace(own, keep)
+            except OSError:  # a folder that cannot be written to only costs time
+                try:
+                    own.unlink(missing_ok=True)
+                except OSError:
+                    pass
 
     def work(self, state):
         nx, ny, N, z, C, SEQ = self.nx, self.ny, self.N, self.z.tolist(), len(self.have), 1 << 24

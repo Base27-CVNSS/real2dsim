@@ -28,7 +28,7 @@ Env(sensor="mid360") puts a simulated sensor on the robot, env.sense is its last
 Env(weather="storm") rains, freezes and blows: grip, puddles, soft ground and wind, see real2dsim_weather.py. env.now is what the robot meets at the moment.
 Env(weather="random:0.7") draws new weather at every reset(), 0 = mild, 1 = extreme. The simulated sensors feel the weather as well.
 Env(obstacles="rockfall") scatters synthetic convex rocks along the path (collides in MuJoCo, seen by sensors & height_scan); "random" or {"preset": "rockfall", "seed": 42, "density": 0.7, "scale": 1.2} also works."""
-import argparse, json, os, time
+import argparse, itertools, json, os, time
 from pathlib import Path
 
 import mujoco
@@ -324,9 +324,11 @@ class Env:
     RATE = 50            # policy steps per second
     ACTION_SCALE = 0.25  # target angle = standing angle + 0.25 * action
     WHEEL_SCALE = 5.0    # target speed of a wheel = 5 * action, rad/s
+    COUNT = itertools.count()
 
     def __init__(self, folder=HERE, friction=None, seed=0, soil=None, sensor=None, weather=None, surface=None, obstacles=None):
         self.folder = folder = Path(folder)
+        self.id, self.made, self.stamp = next(Env.COUNT), [], 0
         if weather is not None and (soil is not None or friction is not None):
             raise ValueError("weather brings its own grip and its own soft ground: leave friction and soil out (weather has grip from 0 to 1)")
         self.rng, self.wet, self.level = np.random.default_rng(seed), None, None
@@ -360,14 +362,21 @@ class Env:
             raw = (folder / "ground.hf").read_bytes()
             ny, nx = np.frombuffer(raw, "<i4", 2)
             fine = Soil.finer(np.frombuffer(raw, "<f4", offset=8).reshape(ny, nx).astype(float), Soil.split(self.ground["cell"], not self.ball_feet()) if self.gives() else 1)
-            (folder / "ground_fine.hf").write_bytes(np.array(fine.shape, "<i4").tobytes() + fine.astype("<f4").tobytes())
-            scene = folder / "scene_soft.xml"
-            scene.write_text(self.cut((folder / "scene.xml").read_text(encoding="utf-8")).replace('file="ground.hf"', 'file="ground_fine.hf"'), encoding="utf-8")
+            hf, scene = self.mine("ground_fine.hf"), self.mine("scene_soft.xml")
+            hf.write_bytes(np.array(fine.shape, "<i4").tobytes() + fine.astype("<f4").tobytes())
+            scene.write_text(self.cut((folder / "scene.xml").read_text(encoding="utf-8")).replace('file="ground.hf"', f'file="{hf.name}"'), encoding="utf-8")
         elif weather is not None:
             scene = self.cover(weather, surface)
         if obstacles is not None:
             scene = self.place_rocks(scene, obstacles, friction)
-        self.m = mujoco.MjModel.from_xml_path(str(scene))
+        try:
+            self.m = mujoco.MjModel.from_xml_path(str(scene))
+        finally:
+            while self.made:
+                try:
+                    self.made.pop().unlink(missing_ok=True)
+                except OSError:
+                    pass  # a file that something else holds open only stays behind
         self.d = mujoco.MjData(self.m)
         self.trial = mujoco.MjData(self.m)  # to try poses on
         self.legs = []  # last body, the foot on it, joints from the hip down
@@ -432,15 +441,22 @@ class Env:
         if self.sinks():
             z, text = Soil.finer(z, Soil.split(g["cell"], not self.ball_feet())), self.cut(text)
         lo, hi = float(z.min()), float(z.max())
-        hf = folder / "ground_weather.hf"
-        last = hf.stat().st_mtime if hf.exists() else 0
+        hf, last = self.mine("ground_weather.hf"), self.stamp
         hf.write_bytes(np.array(z.shape, "<i4").tobytes() + z.astype("<f4").tobytes())
         if hf.stat().st_mtime < last + 2:  # MuJoCo remembers files by their name and the second they were written: without this, weather that changes twice in a second stands on the surface of the one before
             os.utime(hf, (last + 2, last + 2))
-        text = re.sub(r'file="ground.hf" size="(\S+) (\S+) \S+ ', lambda q: f'file="ground_weather.hf" size="{q[1]} {q[2]} {max(hi - lo, 0.001):.4f} ', text)
+        self.stamp = hf.stat().st_mtime
+        text = re.sub(r'file="ground.hf" size="(\S+) (\S+) \S+ ', lambda q: f'file="{hf.name}" size="{q[1]} {q[2]} {max(hi - lo, 0.001):.4f} ', text)
         text = re.sub(r'(name="ground" type="hfield" hfield="ground" pos="\S+ \S+ )[^"]+', lambda q: f"{q[1]}{lo:.4f}", text)
-        (folder / "scene_weather.xml").write_text(text, encoding="utf-8")
-        return folder / "scene_weather.xml"
+        out = self.mine("scene_weather.xml")
+        out.write_text(text, encoding="utf-8")
+        return out
+
+    def mine(self, name):
+        """A file of this Env alone, gone once it is loaded: programs that train side by side in one folder must not read each other's ground."""
+        f = self.folder / f"{Path(name).stem}_{os.getpid()}_{self.id}{Path(name).suffix}"
+        self.made.append(f)
+        return f
 
     def place_rocks(self, scene, obstacles, friction=None):
         """Scatter synthetic convex rocks onto the measured ground and inject them into a scene XML copy."""
@@ -463,7 +479,7 @@ class Env:
         if not self.obstacles:
             return scene
         mu = 0.8 if friction is None else float(friction)
-        out = folder / "scene_obstacles.xml"
+        out = self.mine("scene_obstacles.xml")
         out.write_text(inject_xml(Path(scene).read_text(encoding="utf-8"), self.obstacles, mu=mu), encoding="utf-8")
         return out
 
