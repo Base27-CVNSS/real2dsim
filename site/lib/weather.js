@@ -10,7 +10,7 @@
 // All numbers of the surfaces come from weather_table.js (sources in tools/weather_table.json). They are published values for that KIND of surface,
 // not measurements of this ground, and the page says so.
 // kit/real2dsim_weather.py holds the same steps in Python: change both together.
-import { TABLE } from './weather_table.js'; import { Soil, split } from './soil.js';
+import { TABLE } from './weather_table.js'; import { Soil, split } from './soil.js'; import { face } from './sole.js';
 
 export const CLASSES = TABLE.classes, id = n => Math.max(0, CLASSES.indexOf(n));
 /** rain mm/h, minutes it has rained, after: minutes since it stopped, wind m/s at 10 m, from: degrees the wind comes from (0 = +x of the ground, 90 = +y),
@@ -99,29 +99,38 @@ const line = (P, x) => { if (!P) return 1; let i = 0; while (i < P.length - 2 &&
 const DEEP = .25, RIM = .01, VRIM = .3;
 export class SoftGround extends Soil {
   constructor(mj, m, d, feet, wet) {
-    { const h = m.geom_dataid[0], n = m.hfield_nrow[h] * m.hfield_ncol[h], S = m.hfield_size, q = m.hfield_data, a = S[4 * h + 2], b = a + DEEP; for (let i = 0; i < n; i++) q[i] = (q[i] * a + DEEP) / b; S[4 * h + 2] = b; m.geom_pos[2] -= DEEP; m.geom_aabb[2] = (b - S[4 * h + 3]) / 2; m.geom_aabb[5] = (b + S[4 * h + 3]) / 2; m.geom_rbound[0] = Math.hypot(S[4 * h], S[4 * h + 1], Math.max(b, S[4 * h + 3])); /* MuJoCo looks for contacts inside these bounds only: left as they were, they end 25 cm under the highest cell, and on level ground the feet fall through */ } // room under the lowest cell, or no foot could sink there
-    super(mj, m, d, feet, 'firm'); this.wet = wet; this.caps = new Map(); this.bodies = feet.map(f => m.geom_bodyid[f.geom]); this.shin = new Map(); feet.forEach(f => { let b = m.geom_bodyid[f.geom]; const of = [b]; while (b > 0 && !m.body_jntnum[b]) of.push(b = m.body_parentid[b]); for (let i = 0; i < m.ngeom; i++) if (i !== f.geom && of.includes(m.geom_bodyid[i])) this.shin.set(i, f); }); this.pull = feet.map(() => 0); this.change();
+    { const h = m.geom_dataid[0], n = m.hfield_nrow[h] * m.hfield_ncol[h], S = m.hfield_size, q = m.hfield_data, a = S[4 * h + 2], b = a + DEEP; for (let i = 0; i < n; i++) q[i] = (q[i] * a + DEEP) / b; S[4 * h + 2] = b; m.geom_pos[2] -= DEEP; if (m.geom_sameframe[0] < 3) m.geom_sameframe[0] = 0; /* a ground whose middle is at 0 0 0 takes its place from the world, and would not move down */ m.geom_aabb[2] = (b - S[4 * h + 3]) / 2; m.geom_aabb[5] = (b + S[4 * h + 3]) / 2; m.geom_rbound[0] = Math.hypot(S[4 * h], S[4 * h + 1], Math.max(b, S[4 * h + 3])); /* MuJoCo looks for contacts inside these bounds only: left as they were, they end 25 cm under the highest cell, and on level ground the feet fall through */ } // room under the lowest cell, or no foot could sink there
+    super(mj, m, d, feet, 'firm'); this.wet = wet; this.R = split(wet.g.cell, !!feet[0]?.geoms); this.caps = new Map(); this.bodies = feet.map(f => f.body ?? m.geom_bodyid[f.geom]); this.shin = new Map(); feet.filter(f => !f.geoms).forEach(f => { let b = m.geom_bodyid[f.geom]; const of = [b]; while (b > 0 && !m.body_jntnum[b]) of.push(b = m.body_parentid[b]); for (let i = 0; i < m.ngeom; i++) if (i !== f.geom && of.includes(m.geom_bodyid[i])) this.shin.set(i, f); }); feet.filter(f => f.geoms && !f.wheel && f.leg).forEach(f => { for (let b = m.body_parentid[f.body]; b > 1; b = m.body_parentid[b]) for (let i = 0; i < m.ngeom; i++) if (m.geom_contype[i] && m.geom_bodyid[i] === b && !this.of.has(i)) this.shin.set(i, this.of.get(f.geom)); }); this.pull = feet.map(() => 0); this.change();
   }
   /** Strength of every surface for the weather now. */
   change() {
     const { wet } = this, T = TABLE; this.laws = CLASSES.map((c, i) => { const s = T.soil[c]; if (!wet.basin.have.includes(i) || !(wet.deep[i] > 0)) return null; return { k: s.k * line(s.wet, wet.sat[i]), n: s.n, most: wet.deep[i], suck: s.suck * line(s.suckWet, wet.sat[i]) }; });
-    if (wet.white > 0) { const s = T.snow, q = wet.w.temp > -1 ? s.wetK : 1; this.snow = { k: s.k * q, n: s.n, most: wet.white / 100 * (1 - s.fresh / s.packed), suck: 0 }; } else this.snow = null;
+    if (wet.white > 0) { const s = T.snow, q = wet.w.temp > -1 ? s.wetK : 1; this.snow = { k: s.k * q, kc: s.kc * q, kphi: s.kphi * q, n: s.n, most: wet.white / 100 * (1 - s.fresh / s.packed), suck: 0 }; } else this.snow = null;
   }
   cap(f, n) { const q = `${f.r}|${n}`; if (!this.caps.has(q)) { const was = this.n; this.n = n; this.caps.set(q, this.zz.map(z => this.unit(f.r, z))); this.n = was; } return this.caps.get(q); }
-  here(i, j) { const { g, cls } = this.wet, R = split(g.cell); return this.snow || this.laws[cls[Math.min(g.ny - 1, Math.round(i / R)) * g.nx + Math.min(g.nx - 1, Math.round(j / R))]]; }
+  here(i, j) { const { g, cls } = this.wet, R = this.R; return this.snow || this.laws[cls[Math.min(g.ny - 1, Math.round(i / R)) * g.nx + Math.min(g.nx - 1, Math.round(j / R))]]; }
+  soil(i, j, b) { const s = this.here(i, j); return !s || !s.kc ? s : { ...s, k: s.kc / b + s.kphi }; } // the wider the sole, the softer the snow (Bekker's kc/b)
   law(f, F, i, j) { const s = i == null ? null : this.here(i, j); if (!s) return 0; const L = this.cap(f, s.n), c = F / s.k, z = this.zz; let a = 0, b = L.length; while (a < b) { const m = (a + b) >> 1; if (L[m] < c) a = m + 1; else b = m; } return Math.min(s.most, a === 0 ? 0 : a >= L.length ? z.at(-1) : z[a - 1] + (z[a] - z[a - 1]) * (c - L[a - 1]) / (L[a] - L[a - 1])); }
   /** The lower leg follows its foot into the hole: the rim gives way and carries nothing, or it would hold the robot up like hard ground. */
-  side(o, c) {
-    const f = this.shin.get(o), [x, y, z] = c.pos; if (!f || c.dist >= 0) return; const p = this.d.geom_xpos; if (Math.hypot(p[3 * f.geom] - x, p[3 * f.geom + 1] - y) > .15) return; const u = (x - this.pos[0] + this.rx) / this.dx, v = (y - this.pos[1] + this.ry) / this.dy, i = Math.floor(v + .5), j = Math.floor(u + .5); if (i < 2 || i >= this.nr - 2 || j < 2 || j >= this.nc - 2) return;
-    const s = this.here(i, j); if (s) this.press(i, j, u, v, Math.max(this.sourceZ(x, y) - s.most, p[3 * f.geom + 2] - f.r, z + c.dist / 2 - VRIM * this.dt), RIM); // never deeper than the foot itself: how deep that goes is the law's part
+  side(o, c, look) { // look: only say whether it does, change nothing
+    const f = this.shin.get(o), [x, y, z] = c.pos; if (!f || c.dist >= 0) return false; const p = f.geoms ? this.d.xpos : this.d.geom_xpos, a = 3 * (f.geoms ? f.body : f.geom); if (Math.hypot(p[a] - x, p[a + 1] - y) > .15) return false; if (look) return true; const u = (x - this.pos[0] + this.rx) / this.dx, v = (y - this.pos[1] + this.ry) / this.dy, i = Math.floor(v + .5), j = Math.floor(u + .5); if (i < 2 || i >= this.nr - 2 || j < 2 || j >= this.nc - 2) return true;
+    const s = this.here(i, j); if (s) this.press(i, j, u, v, Math.max(this.sourceZ(x, y) - s.most, f.geoms ? this.under(f) : p[a + 2] - f.r, z + c.dist / 2 - VRIM * this.dt), RIM); return true; // never deeper than the foot itself: how deep that goes is the law's part
   }
+  under(f) { const b = f.body, R = this.d.xmat, o = 9 * b + 6; let z = 1e9; for (const e of f.edge) z = Math.min(z, R[o] * e[0] + R[o + 1] * e[1] + R[o + 2] * e[2]); return this.d.xpos[3 * b + 2] + z; }
   /** Mud holds a foot that is being lifted. Below the old surface it pulls down with suck times the contact area, less and less over the first `reach` metres. */
   hold() {
-    const { d, feet } = this, X = d.xfrc_applied, P = d.geom_xpos, C = d.xipos; feet.forEach((f, q) => {
+    const { d, feet } = this, X = d.xfrc_applied, P = d.geom_xpos, C = d.xipos; feet.forEach((f, q) => { if (f.geoms) return this.cling(f, q);
       const b = this.bodies[q], x = P[3 * f.geom], y = P[3 * f.geom + 1], z = P[3 * f.geom + 2], v = clamp(Math.floor((y - this.pos[1] + this.ry) / this.dy + .5), 0, this.nr - 1), u = clamp(Math.floor((x - this.pos[0] + this.rx) / this.dx + .5), 0, this.nc - 1), s = this.here(v, u); let F = 0;
       if (s && s.suck > 0) { const deep = this.sourceZ(x, y) - (z - f.r), floor = this.rut(v, u); if (f.now > 1) { f.low = z; f.sunk = Math.min(floor, f.r); } else if (f.low != null && deep > 0 && f.sunk > .001) { const up = z - f.low; if (up > TABLE.mud.reach) f.low = null; else if (up > 0) F = s.suck * Math.PI * (2 * f.r * f.sunk - f.sunk * f.sunk) * (1 - up / TABLE.mud.reach); } }
       this.pull[q] = F; X[6 * b + 2] = -F; X[6 * b + 3] = -(y - C[3 * b + 1]) * F; X[6 * b + 4] = (x - C[3 * b]) * F; // the pull acts at the foot, MuJoCo wants it at the middle of the body
     });
+  }
+  /** The same for a flat sole, with the area that stood in the mud. A wheel rolls out of it and is not held. */
+  cling(f, q) {
+    let F = 0; const b = this.bodies[q]; if (f.wheel) return; if (f.now > 1) { f.low = f.deep > .001 ? 1 : null; f.sunk = f.deep; f.held = f.area; f.up = null; } else if (f.low != null) {
+      face(f, this.d, 0); let k = 0; for (let i = 1; i < f.n; i++) if (f.Z[i] < f.Z[k]) k = i; const z = f.Z[k], x = f.X[k], y = f.Y[k], v = clamp(Math.floor((y - this.pos[1] + this.ry) / this.dy + .5), 0, this.nr - 1), u = clamp(Math.floor((x - this.pos[0] + this.rx) / this.dx + .5), 0, this.nc - 1), s = this.here(v, u); f.up ??= z; const up = Math.max(0, z - f.up); if (!s || !(s.suck > 0) || up > TABLE.mud.reach || this.sourceZ(x, y) <= z) f.low = null; else F = s.suck * f.held * (1 - up / TABLE.mud.reach);
+    }
+    const X = this.d.xfrc_applied, C = this.d.xipos, O = this.d.xpos; this.pull[q] = F; X[6 * b + 2] = -F; X[6 * b + 3] = -(O[3 * b + 1] - C[3 * b + 1]) * F; X[6 * b + 4] = (O[3 * b] - C[3 * b]) * F;
   }
   step() { super.step(); this.hold(); }
   restore() { super.restore(); for (const f of this.feet) { f.low = null; f.sunk = 0; f.now = 0; } }

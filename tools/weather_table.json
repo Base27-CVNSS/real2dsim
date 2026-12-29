@@ -983,6 +983,8 @@
   "fresh": 100,
   "packed": 450,
   "k": 395000,
+  "kc": 4370,
+  "kphi": 196720,
   "n": 1.6,
   "wet": 0.75,
   "wetK": 0.7
@@ -2164,10 +2166,10 @@
   },
   {
    "id": "WONGSNOW",
-   "title": "Wong, Theory of Ground Vehicles, terrain value table (snow rows)",
-   "url": "",
-   "where": "from memory, book not opened",
-   "seen": "memory",
+   "title": "Lines, Elliott, Ray, Rigid wheel design and evaluation for lightweight snow rover (ISTVS 2021), quoting Wong, Theory of Ground Vehicles, 2001 (second-hand)",
+   "url": "https://par.nsf.gov/servlets/purl/10304353",
+   "where": "Table 1, Bekker 1: n 1.6, kc 4.37 kN/m^(n+1), kphi 196.72 kN/m^(n+2). k = kc/b + kphi is 395 kPa/m^n for a ball foot of 2.2 cm",
+   "seen": "opened",
    "licence": "not checked"
   },
   {

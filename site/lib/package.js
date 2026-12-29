@@ -6,7 +6,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 // The package for training in Python: a ground, the sample robot and the kit. The server makes it for the grounds of the site, the page makes the same one for a map of the visitor, without sending that map anywhere.
-import { parseURDF, analyse, setup, readMesh } from './robot.js'; import { sceneXML, robotFile, hfieldFile } from './ground.js'; import { sensorText, mapSheet } from './source.js'; import { drawn, World } from './rays.js'; import { shapesOf } from './glb.js'; import { trunk } from './sensors.js'; import { writeDots } from './dots_write.js'; import { gzip } from './mapfile.js'; import { zip } from './zip.js'; import { inLang } from './lang.js';
+import { parseURDF, analyse, setup, readMesh } from './robot.js'; import { sceneXML, robotFile, hfieldFile } from './ground.js'; import { split } from './soil.js'; import { sensorText, mapSheet } from './source.js'; import { drawn, World } from './rays.js'; import { shapesOf } from './glb.js'; import { trunk } from './sensors.js'; import { writeDots } from './dots_write.js'; import { gzip } from './mapfile.js'; import { zip } from './zip.js'; import { inLang } from './lang.js';
 
 /** Where the sensors sit on the sample robot, from its drawn shapes. asset(path) -> bytes of a public file. */
 export async function body(asset) { const u = new TextDecoder().decode(await asset('robots/go2/go2.urdf')), M = {}; for (const f of new Set([...u.matchAll(/filename="([^"]+)"/g)].map(m => m[1].split('/').pop()))) M[f.toLowerCase()] = readMesh(f, await asset(`robots/go2/meshes/${f}`)); return trunk(parseURDF(u, M)).map(v => v.map(x => +x.toFixed(6))); }
@@ -21,7 +21,7 @@ export function objects(w) {
   }
   return geom.length ? { ...files, 'objects.xml': `<mujocoinclude>\n  <!-- Objects of this map, for the simulated sensors and the viewer. The robot does not touch them: the solid blocks in scene.xml stop it. -->\n  <asset>\n    ${asset.join('\n    ')}\n  </asset>\n  <worldbody>\n    ${geom.join('\n    ')}\n  </worldbody>\n</mujocoinclude>\n` } : null;
 }
-const KIT = ['real2dsim_env.py', 'real2dsim_policy.py', 'serve_policy.py', 'real2dsim_sensors.py', 'real2dsim_fast.py', 'real2dsim_weather.py', 'real2dsim_obstacles.py', 'weather_table.json', 'LICENSE'];
+const KIT = ['real2dsim_env.py', 'real2dsim_policy.py', 'serve_policy.py', 'real2dsim_sensors.py', 'real2dsim_fast.py', 'real2dsim_weather.py', 'real2dsim_obstacles.py', 'real2dsim_soles.py', 'weather_table.json', 'LICENSE'];
 /** The Python files every package needs, by name. Nobody can train with half of them, so a missing one is an error and not a smaller package. asset(path) -> bytes. */
 export async function kitCode(asset) {
   const code = {};
@@ -31,6 +31,8 @@ export async function kitCode(asset) {
   }
   return code;
 }
+/** The robot as MuJoCo files. Flat feet get a second one for the finer cells of ground that gives way: there the soles are cut into pieces, see pieces() in robot.js. */
+export function robotFiles(rob, an, set, cell) { const c = cell / split(cell, true); return { 'robot.xml': robotFile(rob, an, set, cell), ...(cell >= .04 && c < .04 && set.feet?.some(f => f.flat) ? { 'robot_soft.xml': robotFile(rob, an, set, c) } : {}) }; }
 /** o: { asset, code: see kitCode(), trunk, surface: ground_surface.gz or null, dots: sensor_points.gz or null, licence: { file name: text }, things: see objects() } */
 export async function kitFiles(g, { asset, code, trunk, surface, dots, licence, things }) {
   const rob = parseURDF(new TextDecoder().decode(await asset('robots/go2/go2.urdf'))), an = analyse(rob), set = setup(rob, an), d = `real2dsim_${g.id}/`, kit = {};

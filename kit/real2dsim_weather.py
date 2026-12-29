@@ -22,7 +22,7 @@
 Any ground works: only the heights, the solid blocks and one surface class per cell are read (ground_surface.gz, or surface="gravel" for all of it).
 Nothing was measured on this ground. Of 105 grip values 36 have a published measurement for that KIND of surface, 7 were measured with tyres, 62 are
 estimates from similar surfaces ("why" in weather_table.json says which): train over a range.
-Not simulated: the push of the drops on the robot (under 0.1 N in a cloudburst), water drag on the legs, soft ground under box feet and wheels, tree crowns that slow the wind.
+Not simulated: the push of the drops on the robot (under 0.1 N in a cloudburst), water drag on the legs, wheels that dig themselves in, tree crowns that slow the wind.
 The page runs the same steps (lib/weather.js): change both together."""
 import gzip
 import hashlib
@@ -418,10 +418,13 @@ def soft_ground(Soil):
             h.size[2] = high + deep
             g, base = m.geom("ground").id, float(h.size[3])
             m.geom_pos[g, 2] -= deep
+            if m.geom_sameframe[g] < 3:  # a ground whose middle is at 0 0 0 takes its place from the world, and would not move down
+                m.geom_sameframe[g] = 0
             # MuJoCo looks for contacts inside these bounds only: left as they were, they end 25 cm under the highest cell, and on level ground the feet fall through
             m.geom_aabb[g, 2], m.geom_aabb[g, 5] = (h.size[2] - base) / 2, (h.size[2] + base) / 2
             m.geom_rbound[g] = np.sqrt(h.size[0] ** 2 + h.size[1] ** 2 + max(h.size[2], base) ** 2)
             self.caps, self.wet = {}, wet
+            self.R = self.split(wet.cell, hasattr(feet[0], "geoms"))
             super().__init__(m, d, feet, "firm")
             self.body = {f: int(m.geom_bodyid[f]) for f in self.feet}
             self.shin = {}
@@ -430,18 +433,34 @@ def soft_ground(Soil):
                 while of[-1] > 0 and not m.body_jntnum[of[-1]]:
                     of.append(int(m.body_parentid[of[-1]]))
                 self.shin.update({i: f for i in range(m.ngeom) if i != f and m.geom_bodyid[i] in of})
+            for f in self.soles:
+                self.body[f.geom], b = f.body, int(m.body_parentid[f.body]) if f.leg else 0
+                while b > 1:
+                    self.shin.update({i: f for i in range(m.ngeom) if m.geom_contype[i] and m.geom_bodyid[i] == b and i not in self.of})
+                    b = int(m.body_parentid[b])
             self.change()
 
-        def side(self, o, c):
+        def side(self, o, c, look=False):  # look: only say whether it does, change nothing
             """The lower leg follows its foot into the hole: the rim gives way and carries nothing, or it would hold the robot up like hard ground."""
             f, (x, y, z) = self.shin.get(o), c.pos.tolist()
-            if f is None or c.dist >= 0 or math.hypot(self.d.geom_xpos[f, 0] - x, self.d.geom_xpos[f, 1] - y) > 0.15:
-                return
+            if f is None or c.dist >= 0:
+                return False
+            if hasattr(f, "geoms"):
+                p = self.d.xpos[f.body]
+                low = float(p[2] + (f.edge @ self.d.xmat[f.body].reshape(3, 3)[2]).min())
+            else:
+                p = self.d.geom_xpos[f]
+                low = float(p[2]) - self.feet[f]
+            if math.hypot(p[0] - x, p[1] - y) > 0.15:
+                return False  # it lies there by itself: it is weighed like any other part
+            if look:
+                return True
             u, v = (x - self.pos[0] + self.rx) / self.dx, (y - self.pos[1] + self.ry) / self.dy
             i, j = math.floor(v + 0.5), math.floor(u + 0.5)
             s = self.here(i, j) if 2 <= i < self.nr - 2 and 2 <= j < self.nc - 2 else None
             if s:
-                self.press(i, j, u, v, max(self.source_z(x, y) - s["most"], float(self.d.geom_xpos[f, 2]) - self.feet[f], z + c.dist / 2 - 0.3 * self.dt), 0.01)  # never deeper than the foot itself: how deep that goes is the law's part
+                self.press(i, j, u, v, max(self.source_z(x, y) - s["most"], low, z + c.dist / 2 - 0.3 * self.dt), 0.01)  # never deeper than the foot itself: how deep that goes is the law's part
+            return True
 
         def change(self):
             """Strength of every surface for the weather now."""
@@ -449,7 +468,8 @@ def soft_ground(Soil):
             self.laws = [dict(k=s["k"] * line(s["wet"], wet.sat[i]), n=s["n"], most=float(wet.deep[i]), suck=s["suck"] * line(s["suckWet"], wet.sat[i])) if i in wet.basin.have and wet.deep[i] > 0 else None
                          for i, c in enumerate(CLASSES) for s in [T["soil"].get(c)]]
             s = T["snow"]
-            self.snow = dict(k=s["k"] * (s["wetK"] if wet.w["temp"] > -1 else 1), n=s["n"], most=wet.white / 100 * (1 - s["fresh"] / s["packed"]), suck=0) if wet.white > 0 else None
+            q = s["wetK"] if wet.w["temp"] > -1 else 1
+            self.snow = dict(k=s["k"] * q, kc=s["kc"] * q, kphi=s["kphi"] * q, n=s["n"], most=wet.white / 100 * (1 - s["fresh"] / s["packed"]), suck=0) if wet.white > 0 else None
 
         def cap_of(self, f, n):
             if (f, n) not in self.caps:
@@ -459,8 +479,12 @@ def soft_ground(Soil):
             return self.caps[f, n]
 
         def here(self, i, j):
-            r = self.split(self.wet.cell)
+            r = self.R
             return self.snow or self.laws[self.wet.cls[min(self.wet.ny - 1, int(i / r + 0.5)), min(self.wet.nx - 1, int(j / r + 0.5))]]
+
+        def soil(self, i, j, b):  # the wider the sole, the softer the snow (Bekker's kc/b)
+            s = self.here(i, j)
+            return s and (s["kc"] / b + s["kphi"] if "kc" in s else s["k"], s["n"], s["most"])
 
         def law(self, f, force, i=None, j=None):
             s = None if i is None else self.here(i, j)
@@ -486,6 +510,32 @@ def soft_ground(Soil):
                 self.pull[f] = F
                 cx, cy = d.xipos[b, :2]
                 d.xfrc_applied[b, 2:5] = -F, -(y - cy) * F, (x - cx) * F  # the pull acts at the foot, MuJoCo wants it at the middle of the body
+            for f in self.soles:
+                if not f.wheel:
+                    self.cling(f)
+
+        def cling(self, f):
+            """The same for a flat sole, with the area that stood in the mud. A wheel rolls out of it and is not held."""
+            from real2dsim_soles import face
+            d, b, F, reach = self.d, f.body, 0.0, TABLE["mud"]["reach"]
+            if f.now > 1:
+                f.low, f.held, f.up = f.deep > 0.001, f.area, None
+            elif f.low:
+                face(f, d, 0)
+                k = int(np.argmin(f.Z))
+                x, y, z = float(f.X[k]), float(f.Y[k]), float(f.Z[k])
+                v = min(self.nr - 1, max(0, math.floor((y - self.pos[1] + self.ry) / self.dy + 0.5)))
+                u = min(self.nc - 1, max(0, math.floor((x - self.pos[0] + self.rx) / self.dx + 0.5)))
+                s = self.here(v, u)
+                f.up = z if f.up is None else f.up
+                up = max(0.0, z - f.up)
+                if not s or not s["suck"] > 0 or up > reach or self.source_z(x, y) <= z:
+                    f.low = False
+                else:
+                    F = s["suck"] * f.held * (1 - up / reach)
+            self.pull[f.geom] = F
+            c, o = d.xipos[b], d.xpos[b]
+            d.xfrc_applied[b, 2:5] = -F, -(o[1] - c[1]) * F, (o[0] - c[0]) * F
 
         def step(self):
             super().step()
@@ -494,6 +544,8 @@ def soft_ground(Soil):
         def restore(self):
             super().restore()
             self.now, self.low, self.sunk, self.pull = dict.fromkeys(self.feet, 0.0), dict.fromkeys(self.feet), dict.fromkeys(self.feet, 0.0), dict.fromkeys(self.feet, 0.0)
+            for f in self.soles:
+                f.low, f.held, f.up, self.pull[f.geom] = False, 0.0, None, 0.0
     return SoftGround
 
 

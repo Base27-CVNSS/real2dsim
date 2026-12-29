@@ -218,7 +218,10 @@ Not checked yet:
 - The makers' files give no motor torque for the Husky and the Jackal. The page guesses the torque at which a wheel starts to spin on dry ground.
 - Tyres are simulated as soft, rounded shapes. MuJoCo makes hard cylinder wheels hop when they slide sideways over a height field.
 - The G1 policy steps in place and drifts when it is told to stand: 55 cm in 4 seconds on a flat floor here, 77 cm on the model it was trained on.
-- Soft soil works for four-legged robots with round feet only.
+- Flat feet and wheels sink in too, but nobody has checked them against a real robot. The sand keeps one stiffness for every sole size, because its plate tests do not say how that changes. Snow does get softer under a wide sole. A wheel that spins on the spot does not dig itself in. The pull of the soil on a rolling wheel is rough: from almost nothing to 2.7 times what Bekker's formula gives, and less than half of it in snow 8 to 15 cm deep.
+- A car that turns by skidding can get stuck in its own ruts on bumpy ground. The sample driver then spins the wheels on one side while the other side stands still. On the asphalt ground set to wet mud, the Husky stops after 9.3 of 13.6 m.
+- A robot that falls goes on until it lies still, and the parts that touch the ground sink too. Mud does not hold on to the body when it is lifted again, only to feet.
+- If the file of a robot has no collision shape where it touches the ground, the ground stays hard under it and the page says so.
 - Before this version the page said friction was 0.8 and simulated 1.0, because MuJoCo takes the larger value of the two surfaces and the robot carried 1.0. That is fixed. The film was recorded before the fix.
 - The sample gait is simple and falls on some of these grounds. The fall in the film is one of its real runs.
 
@@ -240,7 +243,7 @@ Three kinds of file open on the page, from the Ground panel or by dropping them 
 | What you have | What the page makes of it |
 |---|---|
 | A map from [Real2Sim3D](https://real2sim3d.com), as its `.zip` or handed over from its open tab | Heights, colours, solid blocks and the kind of surface per cell. Real2Sim3D guessed the surfaces from the video |
-| A MuJoCo scene: `.xml` with its height files, as a folder or a `.zip` | Height fields, upright boxes and the floor plane. Meshes and robots in the scene are left out, and the page says how many |
+| A MuJoCo scene: `.xml` with its height files, as a folder or a `.zip` | Height fields, upright boxes and the floor plane. A height field named after its ground (`terrain_grass`, `terrain_mud`) gets that surface, and the rest of the scene counts as concrete then. Meshes and robots in the scene are left out, and the page says how many |
 | A map package saved here, `real2dsim_<id>.zip` | The same map again |
 
 The cells of your map are kept as they are, from 1 to 6 cm wide, so a gap or a groove stays as deep as in the file. Only a map of more than a million cells is gathered into cells of 5 cm, and the page says so.

@@ -24,7 +24,7 @@ let bad = 0;
 const say = (ok, name, text = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name.padEnd(48)} ${text}`); };
 setLang('en');
 
-const PY = ['real2dsim_env.py', 'real2dsim_policy.py', 'serve_policy.py', 'real2dsim_sensors.py', 'real2dsim_fast.py', 'real2dsim_weather.py', 'weather_table.json'];
+const PY = ['real2dsim_env.py', 'real2dsim_policy.py', 'serve_policy.py', 'real2dsim_sensors.py', 'real2dsim_fast.py', 'real2dsim_weather.py', 'real2dsim_obstacles.py', 'real2dsim_soles.py', 'weather_table.json'];
 const KIT = zip(await kitCode(async p => new Uint8Array(fs.readFileSync(new URL(`../${p}`, import.meta.url)))));
 function makeLimiter(max) {
   const counts = new Map();

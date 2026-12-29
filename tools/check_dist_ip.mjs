@@ -80,7 +80,7 @@ check(packFiles.length > 0 && packWhyHits === 0, 'pre-built pack/*.files strippe
 
 // The Python files for a visitor's own map: complete, and without the notes of the weather table
 const kit = await unzip(new Uint8Array(await fs.readFile(path.join(D, 'pack/kit.zip')).catch(() => new Uint8Array()))) || {};
-const lacks = ['real2dsim_env.py', 'real2dsim_policy.py', 'serve_policy.py', 'real2dsim_sensors.py', 'real2dsim_fast.py', 'real2dsim_weather.py', 'real2dsim_obstacles.py', 'weather_table.json', 'LICENSE'].filter(f => !(kit[f]?.length > 200));
+const lacks = ['real2dsim_env.py', 'real2dsim_policy.py', 'serve_policy.py', 'real2dsim_sensors.py', 'real2dsim_fast.py', 'real2dsim_weather.py', 'real2dsim_obstacles.py', 'real2dsim_soles.py', 'weather_table.json', 'LICENSE'].filter(f => !(kit[f]?.length > 200));
 check(!lacks.length && !('why' in JSON.parse(new TextDecoder().decode(kit['weather_table.json']))), 'pack/kit.zip is complete and stripped of why', lacks.join(', ') || `${Object.keys(kit).length} files`);
 
 // 5. Verify wrangler.jsonc & server/worker.mjs enforce edge rate limiting & no secret leak

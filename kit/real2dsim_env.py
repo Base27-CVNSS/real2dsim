@@ -21,7 +21,7 @@ On wheels, --speed drives with the sample driver of the page. A ready humanoid b
 Wheels take a speed: target speed = 5 * action (rad/s), and their joint angle in OBS is always 0.
 The numbers a policy receives are the same here and on the web page (see OBS below), so a network trained here can be dropped on the page.
 Ground shape is measured, friction is an estimate: change it with Env(friction=...) and train over a range.
-Env(soil="firm") lets the feet sink in. The depth is a level you choose, not something measured on this ground: see class Soil.
+Env(soil="firm") lets feet and wheels sink in. The depth is a level you choose, not something measured on this ground: see class Soil.
 reset() sets the robot down as the web page does: tilted along the slope, feet under its weight. env.still is the action that keeps it like that. An action of
 zeros is the standing pose for level ground: on a steep slope the robot falls over with it.
 Env(sensor="mid360") puts a simulated sensor on the robot, env.sense is its last reading. obs() stays the same with and without one.
@@ -46,15 +46,16 @@ class Soil:
     The push of a foot is compared with what the soil carries at that depth, p = k z^n. Harder pushes lower the few cells under the foot, and
     they stay down until reset(). The two levels are fits to plate tests on one dry sand (Terramechanics Reference Data, UW-Madison, CC BY 4.0,
     zenodo.org/records/24634640). They are not mud and were not measured on this ground.
+    A flat foot is weighed patch by patch, and so is a wheel, taken as a hard cylinder (Bekker): see real2dsim_soles.py. The plate tests give one k, used here for soles of every size.
     With medium the web page and this file can differ: at 2 of 12 places by 11 and 12 % in depth, most likely because they run different MuJoCo versions."""
     LEVELS = {"firm": (1977225.4, 0.5019), "medium": (1924476.1, 0.6910)}  # k in Pa/m^n, n
     EVERY, TAU, VMAX, VMIN = 2, 0.02, 0.15, 0.02
     shin = None
 
     @staticmethod
-    def split(cell):
-        """Into how many parts each way a cell of the ground is split, so that the cells are about as small as a foot: 3 for 5 cm, 1 for 2 cm."""
-        return max(1, int(3 * cell / 0.05 + 0.5))
+    def split(cell, sole=False):
+        """Into how many parts each way a cell of the ground is split, so that the cells are about as small as a foot: 3 for 5 cm, 1 for 2 cm. Soles and wheels are wider and touch many cells at once: 2 for 5 cm."""
+        return max(1, int((2 if sole else 3) * cell / 0.05 + 0.5))
 
     @staticmethod
     def finer(z, r):
@@ -69,7 +70,7 @@ class Soil:
         p, s = z[i, j], z[i + 1, j + 1]
         return np.where(a >= b, p + a * (z[i, j + 1] - p) + b * (s - z[i, j + 1]), p + b * (z[i + 1, j] - p) + a * (s - z[i + 1, j]))
 
-    def __init__(self, m, d, feet, level):  # feet: numbers of the sphere geoms
+    def __init__(self, m, d, feet, level):  # feet: numbers of the sphere geoms, or what soles() of real2dsim_soles.py gives
         self.m, self.d, (self.k, self.n), h = m, d, self.LEVELS[level], m.hfield("ground")
         self.g, self.nr, self.nc, a = m.geom("ground").id, int(h.nrow[0]), int(h.ncol[0]), int(h.adr[0])
         self.data = m.hfield_data[a:a + self.nr * self.nc].reshape(self.nr, self.nc)
@@ -78,7 +79,10 @@ class Soil:
         self.pos = m.geom_pos[self.g].copy()
         self.dx, self.dy, self.dt = 2 * self.rx / (self.nc - 1), 2 * self.ry / (self.nr - 1), m.opt.timestep * self.EVERY
         self.zz = np.r_[0, np.geomspace(1e-5, 0.2, 400)]
-        self.feet = {int(f): float(m.geom_size[f, 0]) for f in feet}
+        self.soles = [f for f in feet if hasattr(f, "geoms")]
+        self.of = {g: f for f in self.soles for g in f.geoms}
+        self.limbs, self.down = None, []  # the rest of the robot, for when it falls. down: the parts that have touched the ground so far
+        self.feet = {int(f): float(m.geom_size[f, 0]) for f in feet if not hasattr(f, "geoms")}
         self.cap = {f: np.array([self.unit(r, z) for z in self.zz]) for f, r in self.feet.items()}
         for f in self.feet:
             m.geom_solref[f], m.geom_solimp[f, :3] = (0.008, 1.05), (0.9, 0.9, 0.001)
@@ -97,15 +101,34 @@ class Soil:
         v = min(max((y - self.pos[1] + self.ry) / self.dy, 0), self.nr - 1.001)
         return self.pos[2] + self.zs * float(self.tri(self.source, int(v), int(u), u - int(u), v - int(v)))
 
+    def heights(self, z, x, y):  # of the grid z at many places at once
+        u = np.clip((x - self.pos[0] + self.rx) / self.dx, 0, self.nc - 1.001)
+        v = np.clip((y - self.pos[1] + self.ry) / self.dy, 0, self.nr - 1.001)
+        i, j = v.astype(int), u.astype(int)
+        return self.pos[2] + self.zs * self.tri(z, i, j, u - j, v - i)
+
+    def depths(self):
+        """How deep every foot or wheel stands in the ground now, in metres."""
+        return [self.depth(f) for f in self.feet] + [f.deep for f in self.soles]
+
     def depth(self, f):
         x, y, z = self.d.geom_xpos[f]
         return self.source_z(x, y) - (z - self.feet[f])
 
     def step(self):  # after every mj_step
         self.t += 1
-        if self.t % self.EVERY:
+        half, both = self.t % self.EVERY > 0, bool(self.soles or self.down)  # both: soles and parts can hop along with the steps of the simulation, so their push is the mean of two steps in a row. A ball is read once
+        if half and not both:
             return
+        from real2dsim_soles import over as turned, wrap
         d, now, pen = self.d, dict.fromkeys(self.feet, 0.0), dict.fromkeys(self.feet, 0.0)
+        if self.limbs is None:
+            from real2dsim_soles import parts
+            self.limbs = parts(self.m, tuple(self.feet))
+        for s in self.soles + self.down:
+            s.was, s.now, s.pen = s.now, 0.0, 0.0
+        for s in self.soles:
+            s.over = turned(s, d)
         for c in range(d.ncon):
             q = d.contact[c]
             f = q.geom2 if q.geom1 == self.g else q.geom1 if q.geom2 == self.g else -1
@@ -114,10 +137,35 @@ class Soil:
                 if a >= 0:
                     now[f] += abs(R[2] * d.efc_force[a] + (R[5] * d.efc_force[a + 1] + R[8] * d.efc_force[a + 2] if q.dim > 1 else 0))
                 pen[f] = max(pen[f], -q.dist * abs(R[2]))
-            elif f >= 0 and self.shin:
-                self.side(f, q)
+            elif f >= 0:
+                s = self.of.get(f)
+                if s is None or s.over:
+                    if self.shin and self.side(f, q, half):
+                        continue
+                    s = self.limbs.get(f)
+                    if s is None:
+                        continue
+                    if not any(s is q for q in self.down):
+                        if not s.n:
+                            wrap(self.m, s)
+                        self.down.append(s)
+                R, a = q.frame, q.efc_address
+                if a >= 0:
+                    s.now += abs(R[2] * d.efc_force[a] + (R[5] * d.efc_force[a + 1] + R[8] * d.efc_force[a + 2] if q.dim > 1 else 0))
+                s.pen = max(s.pen, -q.dist * abs(R[2]))
+        if half:
+            return
         self.now = now
         self.sink(now, pen, d.geom_xpos)
+        for s in self.soles + self.down:
+            if both:
+                s.now = (s.now + s.was) / 2
+            self.push(s)
+            self.tread(s)
+
+    def push(self, s):  # of a sole, a wheel or a part: the middle one of five readings leaves a spike out, their mean leaves out how it hops
+        s.hist[self.t // self.EVERY % 5] = s.now
+        s.force = min(sorted(s.hist)[2], sum(s.hist) / 5)
 
     def sink(self, now, pen, at):  # feet pushing with now[f], pen[f] deep in the surface, at at[f]
         for f, r in self.feet.items():
@@ -133,6 +181,45 @@ class Soil:
                 go = min((want - deep) * self.dt / self.TAU, self.VMAX * self.dt, max(0.4 * pen[f], self.VMIN * self.dt))
                 self.press(i, j, u, v, z - r + pen[f] - go, r)
 
+    def soil(self, i, j, b):
+        """The law under a sole, for the cell in the middle of its load. b: the shorter side of the sole. How k changes with the size of a sole on this sand is not known."""
+        return self.k, self.n, 0.2
+
+    def tread(self, f):
+        """A flat foot or a wheel that pushes: what do its patches carry where they are, and how much further must they go?"""
+        from real2dsim_soles import bearing, face, rim, settle, splat
+        if f.force <= 1e-3 or f.now <= 0 or f.pen <= 0:
+            f.off += 1
+            if f.off > 8:
+                f.roll, f.last, f.area = 0.0, None, 0.0
+            return
+        f.off = 0
+        (rim if f.wheel else face)(f, self.d, f.pen)
+        f.air = 0.0
+        if not f.wheel:
+            settle(f, self)
+        f.S = self.heights(self.source, f.X, f.Y) - f.Z  # how deep the ground under each patch has been pressed
+        top = int(np.argmax(f.S))
+        i, j = int(np.floor((f.Y[top] - self.pos[1] + self.ry) / self.dy + 0.5)), int(np.floor((f.X[top] - self.pos[0] + self.rx) / self.dx + 0.5))
+        if not (2 <= i < self.nr - 2 and 2 <= j < self.nc - 2):
+            return
+        law, f.deep = self.soil(i, j, f.b), max(0.0, float(f.S[top]) + f.air)
+        k, n, most = law or (0.0, 1.0, 0.0)
+        bear = bearing(f, self, k, n)
+        if not law or bear(0) >= f.force:
+            return
+        a, b = 0.0, self.VMAX * self.TAU
+        if bear(b) < f.force:
+            a = b
+        else:
+            for _ in range(18):
+                w = (a + b) / 2
+                a, b = (w, b) if bear(w) < f.force else (a, w)
+        go = min(a * self.dt / self.TAU, self.VMAX * self.dt, max(0.4 * f.pen, self.VMIN * self.dt), most - float(f.S[top]) - f.air)
+        packed = f.wheel and a > most - float(f.S[top])
+        if go > 0 or packed:
+            splat(f, self, max(0.0, go), top, most if packed else None)
+
     def press(self, i, j, u, v, base, r):
         reach = 1.42 * max(self.dx, self.dy)  # a facet between two cells must not cut into the foot
         ri, rj = int(r / self.dy) + 3, int(r / self.dx) + 3
@@ -145,6 +232,11 @@ class Soil:
     def restore(self):
         self.data[:] = self.source
         self.t, self.hist, self.force = 0, {f: [0.0] * 3 for f in self.feet}, dict.fromkeys(self.feet, 0.0)
+        for f in self.soles:
+            f.hist, f.force, f.now, f.pen, f.deep, f.roll, f.area, f.last, f.off = [0.0] * 5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, None, 0
+        for f in self.down:
+            f.hist, f.force, f.now, f.pen, f.deep, f.area, f.off = [0.0] * 5, 0.0, 0.0, 0.0, 0.0, 0.0, 0
+        self.down = []
 
 
 class Driver:
@@ -254,6 +346,7 @@ class Env:
     def build(self, friction, seed, soil, sensor, weather, surface, obstacles=None):
         folder, self.building = self.folder, True
         self.sensor = self.sense = self.weather = None
+        self.hard = False  # True: asked to give way, but nothing was found that this robot stands on
         self.obstacles, self.obstacle_cfg = [], None
         self.robot = json.loads((folder / "robot.json").read_text(encoding="utf-8"))
         self.ground = json.loads((folder / "ground.json").read_text(encoding="utf-8"))
@@ -266,10 +359,10 @@ class Env:
                 raise ValueError(f"soil must be one of {list(Soil.LEVELS)} or None")
             raw = (folder / "ground.hf").read_bytes()
             ny, nx = np.frombuffer(raw, "<i4", 2)
-            fine = Soil.finer(np.frombuffer(raw, "<f4", offset=8).reshape(ny, nx).astype(float), Soil.split(self.ground["cell"]))
+            fine = Soil.finer(np.frombuffer(raw, "<f4", offset=8).reshape(ny, nx).astype(float), Soil.split(self.ground["cell"], not self.ball_feet()) if self.gives() else 1)
             (folder / "ground_fine.hf").write_bytes(np.array(fine.shape, "<i4").tobytes() + fine.astype("<f4").tobytes())
             scene = folder / "scene_soft.xml"
-            scene.write_text((folder / "scene.xml").read_text(encoding="utf-8").replace('file="ground.hf"', 'file="ground_fine.hf"'), encoding="utf-8")
+            scene.write_text(self.cut((folder / "scene.xml").read_text(encoding="utf-8")).replace('file="ground.hf"', 'file="ground_fine.hf"'), encoding="utf-8")
         elif weather is not None:
             scene = self.cover(weather, surface)
         if obstacles is not None:
@@ -294,7 +387,7 @@ class Env:
         nr, nc, a = int(h.nrow[0]), int(h.ncol[0]), int(h.adr[0])
         self.z = self.m.hfield_data[a:a + nr * nc].reshape(nr, nc) * h.size[2] + self.m.geom("ground").pos[2]
         if nr > self.ground["ny"]:
-            r = Soil.split(self.ground["cell"])
+            r = (nr - 1) // (self.ground["ny"] - 1)
             self.z = self.z[::r, ::r].copy()  # height() keeps answering with the measured ground
         self.soil = None
         self.sub = round(1 / self.RATE / self.m.opt.timestep)
@@ -304,12 +397,14 @@ class Env:
         self.m.geom_friction[:, 0] = self.m.geom("ground").friction[0] if friction is None else friction
         self.reset()
         if soil is not None:
-            self.soil = Soil(self.m, self.d, self.foot_balls(), soil)
+            on = self.stands_on()
+            self.soil = Soil(self.m, self.d, on, soil) if on else None
             self.reset()
         if weather is not None:
             from real2dsim_weather import Weather, soft_ground
-            if self.sinks():
-                self.soil = soft_ground(Soil)(self.m, self.d, self.foot_balls(), self.wet)
+            on = self.stands_on() if self.sinks() else []
+            if on:
+                self.soil = soft_ground(Soil)(self.m, self.d, on, self.wet)
             b = self.robot.get("base", [0.2, 0.1])
             self.weather = Weather(self.m, self.d, self.wet, self.z, self.robot.get("trunk") or [[-b[0], -b[1], -0.05], [b[0], b[1], 0.05]], self.robot["leg"], self.robot.get("kind", "quad"), self.soil)
             self.reset()
@@ -334,7 +429,7 @@ class Env:
         self.wet.set(pick(weather))
         z = z + self.wet.raise_
         if self.sinks():
-            z = Soil.finer(z, Soil.split(g["cell"]))
+            z, text = Soil.finer(z, Soil.split(g["cell"], not self.ball_feet())), self.cut(text)
         lo, hi = float(z.min()), float(z.max())
         hf = folder / "ground_weather.hf"
         last = hf.stat().st_mtime if hf.exists() else 0
@@ -373,13 +468,49 @@ class Env:
 
     def sinks(self):
         """Do the feet of this robot sink in with the weather now?"""
-        return bool(self.wet.soft) and self.robot.get("kind", "quad") == "quad" and "feet" in self.robot
+        return bool(self.wet.soft) and self.gives()
+
+    def ball_feet(self):
+        """Four legs that end in balls? Everything else stands on soles or wheels."""
+        return self.robot.get("kind", "quad") == "quad" and not any(f.get("flat") for f in self.robot.get("feet", []))
+
+    def gives(self):
+        """Can the ground give way under this robot? Not when an older robot.json does not say what it stands on, and not when nothing solid was found there."""
+        R = self.robot
+        if self.hard or not (R.get("feet") or R.get("wheels")):
+            return False
+        if self.ball_feet() or "wheels" in R or min(self.ground["cell"], R.get("cell", 0.05)) < 0.04 or (self.folder / "robot_soft.xml").exists():
+            return True
+        import warnings
+        warnings.warn('the ground stays hard under this robot: robot_soft.xml is missing. Save the robot again in the Robot panel of the web page ("Save files for MuJoCo")')
+        self.hard = True
+        return False
+
+    def cut(self, text):
+        """The scene for cells under 4 cm: flat soles in pieces, or MuJoCo carries them by one end only."""
+        if self.ball_feet() or "wheels" in self.robot:
+            return text
+        if self.robot.get("cell", 0.05) >= 0.04 and (self.folder / "robot_soft.xml").exists():
+            text = text.replace('file="robot.xml"', 'file="robot_soft.xml"')
+        return text if "multiccd" in text else text.replace('integrator="implicitfast"/>', 'integrator="implicitfast"><flag multiccd="disable"/></option>')
+
+    def stands_on(self):
+        """The balls, soles or wheels under this robot for class Soil. [] when nothing solid is there: the ground then stays hard, and env.hard says so."""
+        if self.ball_feet():
+            return self.foot_balls()
+        from real2dsim_soles import soles
+        out = soles(self.m, self.d, self.robot) if self.gives() else []
+        if not out and not self.hard:
+            import warnings
+            warnings.warn("nothing solid was found where this robot touches the ground, so the ground stays hard under it. Add a collision shape to its feet or wheels in the URDF.")
+            self.hard = True
+        return out
 
     def foot_balls(self):
         """The ball at the end of every leg: the sphere of the model nearest to the foot named in robot.json."""
         m, d, out = self.m, self.d, []
         if "feet" not in self.robot:
-            raise ValueError('robot.json has no feet: the sinking ground only works for robots with ball feet. If yours has them, save the robot again in the Robot panel of the web page ("Save files for MuJoCo")')
+            raise ValueError('robot.json has no feet. Save the robot again in the Robot panel of the web page ("Save files for MuJoCo")')
         balls = [i for i in range(m.ngeom) if m.geom_type[i] == mujoco.mjtGeom.mjGEOM_SPHERE and m.geom_contype[i]]
         for f in self.robot["feet"]:
             b = m.joint(f["joint"]).bodyid[0]
@@ -428,8 +559,7 @@ class Env:
             if not need_rebuild:
                 was, soft = self.wet.raise_, self.soil is not None
                 self.wet.set(pick(next_weather))
-                quad = self.robot.get("kind", "quad") == "quad" and "feet" in self.robot
-                if (self.wet.soft and quad) != soft or not np.array_equal(self.wet.raise_, was):
+                if self.sinks() != soft or not np.array_equal(self.wet.raise_, was):
                     need_rebuild = True
                 else:
                     self.weather.set()
