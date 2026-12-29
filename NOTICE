@@ -97,9 +97,23 @@ licenses and are NOT relicensed under MPL-2.0 or Apache-2.0:
   Source: https://github.com/SamG-Coder/ProcThreeTree
   License: MIT (see site/assets/LICENSES.txt).
 
+- Robocon TR Pro 3D Visual Meshes (site/robots/robocon_tr_meshy/meshes/*.glb)
+  Source: Real2Sim3D, created with Meshy (https://www.meshy.ai)
+  License: CC BY 4.0 (see site/robots/robocon_tr_meshy/LICENSE). URDF & setup: Apache-2.0.
+
 - Vehicle, Firewood, Pallet, and Timber Rail Assets (site/assets/*)
   Source: Real2Sim3D, created with Meshy (https://www.meshy.ai)
   License: CC BY 4.0 (see site/assets/LICENSES.txt).
+
+- Photo of the MPU-6050 Board (site/assets/components/mpu.webp)
+  (c) Nevit Dilmen, CC BY-SA 3.0, scaled down and set on white
+  (https://creativecommons.org/licenses/by-sa/3.0/).
+
+- Library of 51 Objects (site/objects/*)
+  r2s_*: Real2Sim3D open asset library, CC BY 4.0, most of them created with
+  Meshy (https://www.meshy.ai).
+  ph_*: Poly Haven (https://polyhaven.com), CC0 1.0.
+  Each file is named in site/objects/LICENSES.txt.
 
 - Soil Plate-Test Reference Fits (cited in site/lib/soil.js and
   kit/real2dsim_env.py)
@@ -113,5 +127,5 @@ licenses and are NOT relicensed under MPL-2.0 or Apache-2.0:
   License: CC BY-SA 4.0.
 
 real2dsim is an independent project. ETH Zurich, ANYbotics, Unitree,
-Booster Robotics, Clearpath Robotics, The Isaac Lab Project Developers, and
-Google DeepMind do not endorse it.
+Booster Robotics, Clearpath Robotics, The Isaac Lab Project Developers,
+and Google DeepMind do not endorse it.

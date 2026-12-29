@@ -1,0 +1,57 @@
+The object models in this folder come from the Real2Sim3D open asset library.
+
+r2s_ac_floor_indoor_01.glb: Floor-Standing Air Conditioner, Indoor Unit. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), modelled from code at true size, metric-normalized to MuJoCo Z-up.
+r2s_fire_extinguisher_01.glb: Portable Dry-Powder Fire Extinguisher. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_indoor_trash_bin_01.glb: Stainless Steel Pedal Office Bin. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_wet_floor_sign_01.glb: Folding Caution Wet Floor Sign. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_mobile_whiteboard_01.glb: Rolling Mobile Office Whiteboard. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_water_dispenser_01.glb: Office Hot & Cold Water Dispenser. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_filing_cabinet_01.glb: 4-Drawer Steel Filing Cabinet. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_office_chair_01.glb: Ergonomic Swivel Office Chair. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_office_desk_01.glb: Rectangular Office Work Desk. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_ac_floor_outdoor_01.glb: Floor-Standing Air Conditioner, Outdoor Unit. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), modelled from code at true size, metric-normalized to MuJoCo Z-up.
+r2s_ac_wall_outdoor_01.glb: Wall-Split Air Conditioner, Outdoor Unit. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), modelled from code at true size, metric-normalized to MuJoCo Z-up.
+r2s_aframe_sign_01.glb: Sidewalk A-Frame Sandwich Board. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_bike_rack_01.glb: Tubular Steel Staple Bike Rack. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_concrete_planter_01.glb: Square Concrete Street Planter. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_sidewalk_bollard_01.glb: Stainless Steel Sidewalk Bollard. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_construction_fence_01.glb: Temporary Construction Fence Panel. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+ph_fire_hydrant_01.glb: Street Fire Hydrant. CC0-1.0. Poly Haven — Fire Hydrant (CC0 1.0 Public Domain), single clean hydrant normalized to MuJoCo Z-up by Real2Sim3D.
+ph_manhole_cover_01.glb: Cast-Iron Road Manhole Cover. CC0-1.0. Poly Haven — Water Manhole Cover (CC0 1.0 Public Domain), normalized to MuJoCo Z-up by Real2Sim3D.
+r2s_storm_drain_grate_01.glb: Cast-Iron Roadside Storm Drain Grate. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_pallet_01.glb: Wooden Shipping Pallet. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+ph_park_bench_01.glb: Outdoor Park Bench. CC0-1.0. Poly Haven — Painted Wooden Bench (CC0 1.0 Public Domain), normalized to MuJoCo Z-up by Real2Sim3D.
+r2s_bus_stop_shelter_01.glb: Urban Bus Stop Shelter. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+ph_concrete_barrier_01.glb: Concrete Jersey Road Barrier. CC0-1.0. Poly Haven — Concrete Road Barrier (CC0 1.0 Public Domain), normalized to MuJoCo Z-up by Real2Sim3D.
+r2s_pedestrian_guardrail_01.glb: Sidewalk Pedestrian Guardrail. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_steel_barricade_01.glb: Portable Steel Crowd Barricade. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_timber_rail_01.glb: Timber Rail Barrier. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_water_barrier_01.glb: Water-Filled Plastic Barrier. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_speed_bump_01.glb: Modular Rubber Road Speed Bump. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_wheel_stop_01.glb: Parking Wheel Stop Block. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+ph_street_lamp_01.glb: Street Lamp Post. CC0-1.0. Poly Haven — Street Lamp 01 (CC0 1.0 Public Domain), normalized to MuJoCo Z-up by Real2Sim3D.
+r2s_road_delineator_01.glb: Flexible Reflective Delineator Post. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_traffic_cone_01.glb: Reflective Safety Traffic Cone. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_convex_mirror_01.glb: Roadside Convex Traffic Mirror. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_crosswalk_sign_01.glb: Pedestrian Crossing Signal Post. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_traffic_light_01.glb: Roadside Traffic Light Pole. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_traffic_sign_pole_01.glb: Circular Street Traffic Sign Pole. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+ph_trash_can_01.glb: Outdoor Metal Trash Can. CC0-1.0. Poly Haven — Metal Trash Can (CC0 1.0 Public Domain), single clean bin normalized to MuJoCo Z-up by Real2Sim3D.
+r2s_park_bin_01.glb: Post-Mounted Park Bin. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_street_mailbox_01.glb: Freestanding Street Postbox. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_wheelie_bin_01.glb: 240 L Wheelie Bin. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_bicycle_01.glb: Generic Bicycle. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_scooter_01.glb: Generic Motor Scooter. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+ph_utility_box_01.glb: Sidewalk Electrical Utility Cabinet. CC0-1.0. Poly Haven — Utility Box 01 (CC0 1.0 Public Domain), normalized to MuJoCo Z-up by Real2Sim3D.
+r2s_ev_charger_01.glb: Public EV Charging Pedestal. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_parking_meter_01.glb: Street Parking Pay Station Kiosk. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+ph_electricity_pole_01.glb: Outdoor Electricity Utility Pole (Full Assembly). CC0-1.0. Poly Haven — Modular Electricity Poles (CC0 1.0 Public Domain), full pole assembly preset_02 extracted & normalized by Real2Sim3D.
+r2s_box_truck_01.glb: Generic Box Truck. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_city_bus_01.glb: Generic City Transit Bus. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_sedan_01.glb: Generic Sedan. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_suv_01.glb: Generic SUV. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+r2s_van_01.glb: Generic Delivery Van. CC-BY-4.0. Real2Sim3D Open Asset Library (CC BY 4.0), model created with Meshy (meshy.ai) — metric-normalized to MuJoCo Z-up.
+
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+Changed for the web: some models have fewer triangles and smaller pictures than the library.

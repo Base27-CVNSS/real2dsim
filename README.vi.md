@@ -186,11 +186,13 @@ Chọn đúng servo bạn có, hoặc gõ hai con số trên tờ thông số:
 
 | Servo | Tờ thông số | Dáng đi mẫu cõng được | Số lượt đứng vững, không khối và có khối |
 |---|---|---|---|
-| DS3235 | 35 kg·cm, 0,11 giây cho 60°, ở 7,4 V | tới 5,3 kg, mức nặng nhất đã thử | chưa thử |
-| DS3225 | 25 kg·cm, 0,14 giây cho 60°, ở 6,8 V | tới 4 kg | 16 và 48 trên 48, ở 4 kg |
-| MG996R | 11 kg·cm, 0,14 giây cho 60°, ở 6 V | tới 2 kg | 4 và 40 trên 48, ở 2 kg |
+| DS3235 | 35 kg·cm, 0,11 giây cho 60°, ở 7,4 V | tới 5,3 kg, mức nặng nhất đã thử | 25 và 48 trên 48, ở 5,3 kg |
+| DS3225 | 25 kg·cm, 0,14 giây cho 60°, ở 6,8 V | tới 4 kg | 9 và 47 trên 48, ở 4 kg |
+| MG996R | 11 kg·cm, 0,14 giây cho 60°, ở 6 V | tới 2 kg | 7 và 45 trên 48, ở 2 kg |
 
 Đây là kết quả mô phỏng của một con SpotMicro ở 2, 2,5, 3, 4 và 5,3 kg. Robot của bạn sẽ ra số khác.
+
+Trang có hai bộ số ban đầu, một cho servo hobby và một cho động cơ hộp số. Trên năm robot servo mô phỏng, chưa chỉnh gì, bộ cho servo đứng vững 219 trên 240 lượt bị xô ngang. Bộ cho động cơ hộp số chỉ được 95, còn không gắn khối thì 44.
 
 Thấy có ích thì tải mã Arduino. Mã điều khiển servo qua mạch PCA9685 từ ESP32, ESP32-C3 hoặc ESP8266, hoặc xuất thẳng từ chân của ESP32 thường. Nạp lần đầu, mã chỉ in góc ra màn hình, servo đứng yên cho tới khi bạn tự bật. Chúng tôi đã so mã với trang: suốt một lượt đi, góc khớp lệch dưới 0,0003 rad.
 
@@ -198,36 +200,45 @@ Những điểm chưa kiểm được:
 
 - Mã chưa chạy trên robot thật nào.
 - Không tờ thông số nào ghi servo lệch bao nhiêu độ thì kéo hết sức. Trang lấy 2 độ, và con số servo gồng nặng hay nhẹ chủ yếu do chỗ đoán này.
-- Chưa mô phỏng servo trễ và rơ, thân rung theo động cơ, hay cú xô từ phía trước và phía sau.
+- Servo trễ và rơ chỉ được tính khi bạn chọn "Hàng thực tế" trong mục Động cơ. Chưa mô phỏng thân rung theo động cơ, hay cú xô từ phía trước và phía sau.
 - Cân nặng bạn nhập được chia đều cho mọi phần. Thử dồn phần nặng thêm vào thân thì robot dùng MG996R vẫn đứng vững gần bằng ấy lượt, nhưng trang lại báo là khối làm hỏng dáng đi.
 
 ## Động cơ, pin và dây điện
 
 **[Experimental / Untested]** Robot vừa mở lên dùng động cơ hoàn hảo: lúc nào cũng đủ lực, pin không cạn, máy không nóng. Mục Động cơ cho bạn thay bằng đồ mua được ngoài tiệm: servo hoặc động cơ, pin, mạch hạ áp và dây nối. Từ đó trang tính điện áp, dòng và nhiệt ở từng bước, nguồn cấp được bao nhiêu thì khớp khỏe bấy nhiêu. Phần lớn số liệu lấy từ tờ thông số của hãng. Số nào phải đoán thì ghi rõ trong bảng.
 
-Rồi bạn thử làm sai. Bảng dưới là SpotMicro nặng 5,3 kg, servo DS3235, pin 2S, chạy 30 giây trên đường nhựa:
+Servo có hai loại để chọn. "Chuẩn hãng" có lực và tốc độ đúng tờ thông số. "Hàng thực tế" chỉ còn 80% lực, trễ thêm 30 ms và khớp rơ 1,5°, vì ngoài tiệm có cả hàng nhái và hàng kém. Cũng con SpotMicro dùng servo DS3235, mỗi ô năm lượt 30 giây trên đường nhựa, đứng ở những chỗ cách nhau vài cm:
+
+| Cân nặng | Chuẩn hãng | Hàng thực tế |
+|---|---|---|
+| 3 kg | 2,0 tới 2,6 m, ngã một lượt | 2,1 tới 2,4 m |
+| 4 kg | 2,2 tới 2,7 m | 1,8 tới 2,4 m |
+| 5,3 kg | 1,8 tới 2,0 m | 0,1 tới 0,3 m, gần như không đi nổi |
+
+Rồi bạn thử làm sai. Bảng dưới là SpotMicro nặng 5,3 kg, servo DS3235 chuẩn hãng, pin 2S, chạy 30 giây trên đường nhựa. Trừ dòng cuối, mỗi dòng là năm lượt, đứng ở những chỗ cách nhau vài cm:
 
 | Lỗi | Không tự bảo vệ | Có tự bảo vệ |
 |---|---|---|
-| Không lỗi | tiến được 1,5 m theo lối | y như vậy, không vướng gì |
-| Quên nối chung GND | servo quay loạn, ngã ở giây 6,8 | ngắt điện động cơ ở giây 1,5 |
-| Pin còn 5% | khớp buông 31 lần, vẫn lê được 1,3 m | nằm xuống ở giây 2,5 |
-| Mạch hạ áp 3 A cho cả 12 servo | khớp buông 1.716 lần, thân sụp dần rồi ngã ở giây 22 | nằm xuống ở giây 2,5 |
-| Lấy điện servo từ chân 5V của Arduino | áp tụt còn 0,13 V, ngã ở giây 23 | nằm xuống ở giây 2,5 |
-| Mạch điều khiển ăn chung nguồn với servo | mạch điều khiển khởi động lại, ngã ở giây 20 | nằm xuống ở giây 5,4 |
+| Không lỗi | tiến được 1,8 tới 2,0 m theo lối | 1,4 tới 1,8 m, áp sụt thì đi chậm lại |
+| Quên nối chung GND | servo quay loạn, 4 trên 5 lượt ngã ở giây 6 tới 8 | ngắt điện động cơ ở giây 1,1 tới 1,3 |
+| Pin còn 5% | khớp buông 4 tới 22 lần, vẫn lê được 0,9 tới 1,8 m | nằm xuống ở giây 2,5 |
+| Mạch hạ áp 3 A cho cả 12 servo | khớp buông hơn 1.000 lần, thân sụp dần rồi ngã ở giây 13 tới 24 | nằm xuống ở giây 2,5 |
+| Lấy điện servo từ chân 5V của Arduino | áp tụt còn 0,1 V, ngã ở giây 15 tới 19 | nằm xuống ở giây 2,5 |
+| Mạch điều khiển ăn chung nguồn với servo | mạch điều khiển khởi động lại, ngã ở giây 12 tới 22 | nằm xuống ở giây 4,4 tới 5,4 |
 | Cắm servo 7,4 V thẳng vào pin 3S | cháy ngay | cháy ngay |
 
 - Tự bảo vệ là mấy luật nằm trong bộ điều khiển. Pin yếu, áp sụt liên tục, mạch hạ áp quá dòng hay động cơ nóng thì robot đi chậm lại một nửa, sau đó nằm xuống và tắt động cơ. Điện hồi lại thì nó đứng dậy đi tiếp một lần, yếu nữa thì nằm hẳn.
 - Phải nằm hẳn xuống bụng vì khuỵu nửa chừng còn tốn điện hơn. Cũng con SpotMicro này, đứng gần thẳng chân hết 1,5 A, khuỵu còn 40% chiều cao thì hết 4,0 A.
 - Mất GND chung thì lệnh nào cũng có thể sai, kể cả lệnh nằm xuống. Chỉ còn cách ngắt nguồn động cơ. Robot thật cần một rơ-le hoặc công tắc riêng cho việc này.
-- Lắp servo thì trang đổi sang dáng đi đơn giản, chỉ ra lệnh góc, vì servo hobby chỉ nhận được chừng đó. Dáng này đi chậm trên đất gồ ghề: 30 giây tiến 1,5 m, trong khi dáng mẫu với động cơ hoàn hảo đi hết lối 13 m trong 49 giây. Lỗi không nằm ở nguồn điện, vì cho dáng đơn giản dùng động cơ hoàn hảo nó cũng không nhanh hơn.
+- Lắp servo thì trang đổi sang dáng đi đơn giản, chỉ ra lệnh góc, vì servo hobby chỉ nhận được chừng đó. Dáng này đi chậm trên đất gồ ghề: 30 giây tiến chưa tới 2 m, trong khi dáng mẫu với động cơ hoàn hảo đi hết lối 13 m trong 49 giây. Lỗi không nằm ở nguồn điện, vì cho dáng đơn giản dùng động cơ hoàn hảo nó cũng không nhanh hơn.
 - "Vì sao ngã?" chỉ ra được lỗi do nguồn điện. Trang chạy lại cú ngã 12 lần với nguồn hoàn hảo rồi xem robot còn ngã không.
 
 Những điểm chưa kiểm được:
 
 - Chưa có lượt nào được so với robot, pin hay mạch hạ áp thật.
 - Số phỏng đoán: mức áp làm servo buông khớp (3,9 V), độ loạn khi thiếu GND, nhiệt độ làm servo cháy (130 °C), và pin gần cạn thì yếu đi bao nhiêu.
-- Cắm ngược cực, thiếu tụ, áp vọt khi động cơ phanh gấp, giắc quá nhỏ và bánh răng mòn chỉ có lời giải thích trong bảng, trang chưa mô phỏng.
+- `[CHƯA KIỂM CHỨNG ĐỘC LẬP]` Servo hàng thực tế. Con số 80% lấy từ một con DS3225 [có người tự đo](https://www.rockcrawler.de/thread/44471-der-servo-test-thread-ist-den-werksangaben-zu-trauen/?pageNo=4), không rõ hàng thật hay nhái. Trễ và rơ đo trên một robot bốn chân thật dùng servo cỡ 25 kg·cm.
+- Cắm ngược cực, thiếu tụ, áp vọt khi động cơ phanh gấp và giắc quá nhỏ chỉ có lời giải thích trong bảng, trang chưa mô phỏng.
 - Bộ Python chưa có phần này, động cơ trong đó vẫn hoàn hảo.
 
 ## Robocon 2027
@@ -238,6 +249,9 @@ Những điểm chưa kiểm được:
 - Có robot rồi thì mở URDF của bạn, miễn là xe chạy bằng bánh. Mỗi khớp còn lại có một thanh trượt, riêng cột nâng và càng kẹp có thêm nút bấm và phím R, F, G.
 - Chọn động cơ bánh, pin và mạch hạ áp 5 V theo đồ thật. Trang cộng cân nặng, lực đẩy, dòng và nhiệt, rồi báo khi lựa chọn phạm luật về điện áp hay cân nặng.
 - Trang chấm phần việc của robot chở: buông khối nằm gọn trong ô giao thì được 5 điểm. Trang cũng báo khi khối rơi mất trên sàn, khi xe lấn vùng cấm, vươn quá cỡ hoặc mang quá số khối.
+- Có sẵn năm xe chở để chọn: bốn xe do chúng tôi tự thiết kế và khung xe Clearpath Jackal. Xe TR Pro có mẫu 3D chi tiết, URDF nằm ở `site/robots/robocon_tr_meshy/`.
+- Thử năm kiểu dựng xe mẫu. Một kiểu cân bằng, bốn kiểu còn lại mắc lỗi sinh viên hay gặp: đầu xe nặng, sai tỉ số truyền, khung nặng mà lốp trơn, tải lệch một bên. Trang chỉ đổi số thật như cân nặng, tỉ số truyền, độ bám, nên xe hỏng đúng vì lý do nó sẽ hỏng ngoài xưởng.
+- Đấu với một robot khác ở ba mức, hoặc tắt nó đi. Bạn xem từ chỗ người lái đứng ngoài rào, từ trên robot, từ phía sau xe hoặc cả sân. Cắm tay cầm game hay tay RC qua USB cũng lái được.
 - Thêm đồ của bạn bằng file `.zip` hoặc thư mục có file MuJoCo `.xml` kèm hình `.obj`, `.stl`. Vật rời, cửa, nút bấm trong đó gắp, đẩy, bấm được. Động cơ có sẵn trong file thì để tắt.
 
 Trong 180 giây, người lái mẫu giao được 7 khối, tức 35 điểm. Gặp khối to nhất mà luật cho phép thì còn 5 khối, vì cạnh mỗi ngón kẹp chỉ hở vài milimét nên xe phải canh thẳng rồi mới vào.
@@ -245,7 +259,8 @@ Trong 180 giây, người lái mẫu giao được 7 khối, tức 35 điểm. G
 Những điểm chưa kiểm được:
 
 - Chưa ai đem kết quả ở đây so với robot thật hay sân thật. Ma sát của sàn, thùng carton và má kẹp là số phỏng đoán, bạn sửa được. Độ nảy của bóng và mức hao khi bánh, bóng lăn cũng là phỏng đoán, nằm trong file số liệu.
-- Xe mẫu rẽ bằng cách trượt bánh. Bánh mecanum, bánh omni, khung swerve và giác hút chưa có.
+- Xe nào ở đây cũng rẽ bằng cách trượt bánh. TR Pro có bánh mecanum trong mẫu 3D nhưng chưa chạy ngang được. Bánh omni, khung swerve và giác hút cũng chưa có.
+- Robot đối thủ chạy theo chương trình và được dời đi trên lối của nó. Nó không có động cơ hay pin riêng, nên tốc độ của nó không nói lên đối thủ thật nhanh hay chậm.
 - Chưa có robot xây. Trang có thể coi như nó lấy khối đi sau 4 giây. Xây tháp, khối trời, Mustika, làm lại và va chạm với đội bạn thì trang chưa chấm.
 - Luật không nói rõ lúc đặt khối mà bánh còn trên dốc thì có tính là chạm sàn không. Trang vẫn cộng điểm và nhắc bạn.
 
@@ -280,12 +295,28 @@ Những điểm chưa kiểm được:
 
 | Thư mục | Có gì |
 |---|---|
-| `site/` | Trang web, sáu sân tập, sáu robot |
+| `site/` | Trang web, sáu sân tập, các robot |
+| `site/objects/` | 51 vật 3D miễn phí, đúng cỡ thật, xem [Vật 3D miễn phí](#vật-3d-miễn-phí) |
 | `server/` | Cổng MCP và phần tải về, chạy bằng Node hoặc Cloudflare Workers |
 | `kit/` | Môi trường Python nằm trong mỗi gói tải về |
 | `test/`, `tools/` | Bài kiểm tra, các đoạn mã chuyển đổi robot |
 
 Các chương trình dựng sân từ bản đồ LiDAR và từ video không nằm trong kho này.
+
+## Vật 3D miễn phí
+
+`site/objects/` có 51 mẫu để bạn dựng cảnh riêng: cọc tiêu, rào chắn, gờ chặn bánh, thùng rác, ghế đá, đèn đường, đồ văn phòng, xe cộ. Dùng trong lớp, trong bài báo hay trong sản phẩm đều được. 43 mẫu theo CC BY 4.0, bạn chỉ cần ghi tên "Real2Sim3D open asset library". 8 mẫu có tên bắt đầu bằng `ph_` lấy từ Poly Haven, theo CC0.
+
+`list.json` ghi tên bằng hai thứ tiếng, loại và cỡ từng vật theo mét. File ở dạng `.glb`, đáy đặt tại gốc tọa độ, trục Y hướng lên. MuJoCo không đọc `.glb`, nên bạn đổi sang `.stl` trước (`pip install trimesh`):
+
+```python
+import trimesh
+m = trimesh.load('site/objects/r2s_pallet_01.glb').to_geometry()              # mét, Y hướng lên
+m.apply_transform([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1]])  # Z hướng lên như MuJoCo
+m.export('pallet.stl')
+```
+
+Khi va chạm, MuJoCo lấy khối lồi bọc quanh mẫu. Vì vậy robot không chui được dưới gầm bàn hay vào nhà chờ xe buýt, trừ khi bạn tự thêm khối hộp. Chúng tôi đã thả cả 51 vật xuống sàn trong MuJoCo: 49 vật đứng vững. Thùng rác gắn cột và xe máy bị đổ, bạn cần cố định chúng. Cân nặng của các vật chưa có.
 
 ## Mang map của bạn vào
 
@@ -327,7 +358,11 @@ node test/objects.mjs
 
 ### Phần chỉ có trên real2dsim.com
 
-Trang web có thêm một bước không nằm trong kho này. Nhập map xong, nó đo phần mặt đất camera thấy, bậc, độ gồ ghề và độ nghiêng. Sau đó robot mẫu đi thử lối đó lúc khô, mưa, băng và tuyết, để biết thời tiết có tác động lên map này không. Ở đó bạn đo được hai điểm trên map để so với thước dây, và đặt thêm vật có mẫu 3D, có khối cản. Không có bước này thì mọi thứ ở trên vẫn chạy.
+Trang web có thêm một bước không nằm trong kho này. Nhập map xong, nó đo phần mặt đất camera thấy, bậc, độ gồ ghề và độ nghiêng. Sau đó robot mẫu đi thử lối đó lúc khô, mưa, băng và tuyết, để biết thời tiết có tác động lên map này không. Ở đó bạn đo được hai điểm trên map để so với thước dây, và đặt các vật trong `site/objects/` thành khối cản.
+
+Mấy phần sau cũng chỉ chạy trên trang web: vết lún và bờ tuyết, bờ bùn mà chân và bánh để lại, một năm bốn mùa, ba mươi năm đất mòn, tuyết tan dưới robot, mài phẳng map nhập vào, và vẻ ướt hay phủ sương của mặt đất. Trang web còn có ảnh linh kiện thuộc về các hãng.
+
+Không có những phần đó thì mọi thứ ở trên vẫn chạy.
 
 ## Đóng góp (Contributing)
 
@@ -349,7 +384,7 @@ Kho này phát hành mã nguồn `real2dsim` theo mô hình mã nguồn mở 2 t
 - **Phần lõi kỹ thuật, mô phỏng, trình đọc policy, bộ Python và máy chủ:** [Mozilla Public License 2.0 (MPL-2.0)](LICENSE) (copyleft ở mức tệp: nếu sửa các tệp này thì phải chia sẻ lại phần sửa theo MPL-2.0).
 - **Giao diện web, tiện ích, script build và bộ kiểm thử:** [Apache License 2.0 (Apache-2.0)](LICENSE-APACHE).
 - **Sáu sân tập (`site/data/`):** [CC BY-SA 4.0](LICENSE-GROUNDS), theo trang dự án GrandTour. Cần ghi nguồn, nêu rõ thay đổi và giữ nguyên giấy phép CC BY-SA 4.0 khi chia sẻ bản chỉnh sửa.
-- **Tài sản, thư viện và tham số bên thứ ba:** `site/lib/known.js` (`BSD-3-Clause`, Isaac Lab), MuJoCo (`Apache-2.0`), three.js (`MIT`), các mô hình robot/policy (`BSD-3-Clause`, `Apache-2.0`, `MIT`) và mẫu cảnh (`MIT`, `CC BY 4.0`) giữ nguyên giấy phép gốc như nêu trong [LICENSES.md](LICENSES.md).
+- **Tài sản, thư viện và tham số bên thứ ba:** `site/lib/known.js` (`BSD-3-Clause`, Isaac Lab), MuJoCo (`Apache-2.0`), three.js (`MIT`), các mô hình robot/policy (`BSD-3-Clause`, `Apache-2.0`, `MIT`) và mẫu cảnh, vật 3D (`MIT`, `CC BY 4.0`, `CC0 1.0`) giữ nguyên giấy phép gốc như nêu trong [LICENSES.md](LICENSES.md).
 
 real2Dsim là dự án độc lập. ETH Zurich, ANYbotics, Unitree, Booster Robotics, Clearpath Robotics và Google DeepMind không bảo trợ.
 
