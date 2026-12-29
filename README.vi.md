@@ -219,7 +219,7 @@ Những điểm chưa kiểm được:
 - Lốp xe được mô phỏng bằng khối bo tròn, hơi mềm. Trong MuJoCo, bánh hình trụ cứng sẽ nảy lên khi trượt ngang trên mặt đất gồ ghề.
 - Policy của G1 vẫn giẫm chân khi được lệnh đứng yên và trôi: 55 cm sau 4 giây trên sàn phẳng ở đây, 77 cm trên đúng mẫu robot mà nó được huấn luyện.
 - Chân phẳng và bánh xe cũng lún, nhưng chưa ai so với robot thật. Cát giữ một độ cứng cho mọi cỡ đế, vì phép nén gốc không cho biết đế to nhỏ thì đổi ra sao. Tuyết thì mềm hơn dưới đế rộng. Bánh quay tại chỗ không tự đào hố. Lực đất ghì bánh đang lăn còn thô: từ gần 0 đến 2,7 lần công thức Bekker, trên tuyết dày 8 đến 15 cm thì chưa tới một nửa.
-- Xe rẽ kiểu trượt bánh có thể mắc trong chính vệt của nó khi nền gồ ghề. Lúc đó người lái mẫu cho bánh một bên quay tít còn bên kia đứng yên. Sân đường nhựa đặt thành bùn ướt thì Husky dừng ở mét 9,3 trên 13,6.
+- Xe rẽ kiểu trượt bánh hay bị kẹt trong tuyết và bùn. Với kiểu "Tuyết rơi", Husky và Jackal kẹt 33 trên 36 lượt chạy 20 giây ở sáu sân, riêng sân đường nhựa là 3 trên 6. Đặt sân này thành bùn ướt thì Husky dừng ở mét 9,3 trên 13,6. Chỗ đó xe còn dư sức bám, nhưng người lái mẫu cho bánh một bên quay tít còn bên kia đứng yên. Trên mặt phẳng lý tưởng, cả hai xe vẫn giữ được tốc độ trong tuyết dày 8 cm.
 - Robot ngã thì trang tính tiếp tới khi nó nằm yên, chỗ nào của thân chạm đất cũng lún. Bùn chỉ hút bàn chân, chưa hút thân khi nhấc lên.
 - File robot không có khối va chạm ở chỗ chạm đất thì nền dưới nó vẫn cứng, trang sẽ báo.
 - Trước bản này trang ghi ma sát 0,8 nhưng lại mô phỏng 1,0, vì MuJoCo lấy số lớn hơn giữa hai bề mặt mà robot mang sẵn số 1,0. Lỗi này đã sửa. Phim được quay trước khi sửa.
