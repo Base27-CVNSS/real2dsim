@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101419">
+<title>DroneLab VN · Mô phỏng bay trên WebGIS Việt Nam</title>
+<link rel="stylesheet" href="./lab.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ff752f' d='M16 1L31 30L16 22L1 30Z'/%3E%3C/svg%3E">
+</head>
+<body>
+<header>
+ <div class="brand"><i data-icon="drone"></i>DroneLab<span>VN</span></div>
+ <nav aria-label="Bảng công cụ">
+ <button data-tab="flight" class="selected"><i data-icon="pilot"></i>Mô phỏng</button>
+ <button data-tab="robot" class=""><i data-icon="cube"></i>URDF & AI</button>
+ <button data-tab="sensors" class=""><i data-icon="radar"></i>Cảm biến</button>
+ <button data-tab="electric" class=""><i data-icon="bolt"></i>Điện & tải</button>
+ </nav>
+ <div class="tools"><button id="guide" title="Hướng dẫn"><i data-icon="help"></i><span>Hướng dẫn</span></button><a href="https://github.com/Base27-CVNSS/real2dsim" title="GitHub" target="_blank" rel="noopener"><i data-icon="github"></i></a></div>
+</header>
+<main>
+ <div id="viewport">
+  <section id="stage" aria-label="Sân thử 3D">
+   <canvas id="render" aria-label="Xoay bằng kéo chuột, cuộn để thu phóng"></canvas>
+   <div id="place" class="glass"><i data-icon="pin"></i><b id="placeName"></b><select aria-label="Khu vực" id="placeSelect"></select><i data-icon="down"></i></div>
+   <div id="compass"><canvas id="tape"></canvas><strong id="bearing"></strong></div>
+   <div class="glass cameras"><button id="view" title="Chuyển góc nhìn từ trên cao"><i data-icon="camera"></i></button><button id="home" title="Khôi phục góc nhìn"><i data-icon="focus"></i></button><button id="full" title="Toàn màn hình"><i data-icon="full"></i></button></div>
+   <div id="zoom" class="glass"><button id="plus" title="Phóng to"><i data-icon="plus"></i></button><button id="minus" title="Thu nhỏ"><i data-icon="minus"></i></button></div>
+   <canvas id="axes" width="196" height="184" aria-label="Trục X đông, Y bắc và Z lên"></canvas>
+   <div id="mapbox">
+    <div class="mapbar"><b><i data-icon="map"></i> WebGIS</b><button id="expand" title="Mở bản đồ và chỉnh đường bay"><i data-icon="expand"></i></button></div>
+    <canvas id="map" aria-label="Vị trí robot và các điểm đích"></canvas>
+    <div id="maptools"><select id="layer" aria-label="Nền bản đồ"><option value="dem">Địa hình</option><option value="osm">OpenStreetMap</option></select><button id="in">+</button><button id="out">−</button><button id="follow" title="Theo robot"><i data-icon="focus"></i></button><button id="edit">Đặt điểm</button><button id="undo" title="Xóa điểm cuối"><i data-icon="back"></i></button><button id="defaultPath">Tuyến mẫu</button></div>
+    <div id="osmCredit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
+   </div>
+   <div id="keys" hidden></div>
+   <div id="message" role="status" hidden></div>
+   <div id="splash"><span></span><b>Đang tải sân thử…</b><small>WebGIS Việt Nam</small></div>
+  </section>
+  <div class="meters">
+   <div><span><i data-icon="height"></i>Độ cao</span><strong id="height">0</strong> m</div>
+   <div><span><i data-icon="gauge"></i>Vận tốc</span><strong id="speed">0</strong> m/s</div>
+   <div><span><i data-icon="route"></i>Quãng đường</span><strong id="dist">0</strong> m</div>
+   <div><span><i data-icon="clock"></i>Thời gian</span><strong id="time">0</strong> </div>
+   <div><span><i data-icon="battery"></i>Pin</span><strong id="battery">0</strong> %</div>
+  </div>
+ </div>
+ <aside>
+  <div class="paneltitle"><h1>Điều khiển bay</h1><span id="status" class="state">Đang tải</span></div>
+  <form id="panel"></form>
+  <div class="actions"><button id="start" disabled>Bắt đầu bay</button><button id="reset" title="Đặt lại mô phỏng"><i data-icon="reset"></i></button></div>
+ </aside>
+</main>
+<footer><span><i data-icon="sat"></i><span id="coords">WGS 84</span></span><span id="engine"></span><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">DEM © Mapzen · SRTM</a><span id="fps"></span></footer>
+<dialog><div class="paneltitle"><h2 id="dialogtitle"></h2><button id="close" title="Đóng"><i data-icon="close"></i></button></div><section id="content"></section></dialog>
+<noscript>Cần bật JavaScript để sử dụng trình mô phỏng.</noscript>
+<script type="module" src="./lab.js"></script>
+</body></html>
