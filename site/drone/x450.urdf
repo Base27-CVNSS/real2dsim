@@ -1,0 +1,54 @@
+<?xml version="1.0"?>
+<robot name="Quad X450">
+ <material name="pearl"><color rgba="0.94 0.96 0.99 1"/></material>
+ <material name="carbon"><color rgba="0.1 0.13 0.17 1"/></material>
+ <material name="orange"><color rgba="1 0.36 0.04 1"/></material>
+ <link name="base_link">
+  <inertial><mass value="1.06"/><inertia ixx="0.006" iyy="0.007" izz="0.011" ixy="0" ixz="0" iyz="0"/></inertial>
+  <collision><geometry><box size="0.23 0.105 0.095"/></geometry></collision>
+  <visual><geometry><box size="0.23 0.105 0.073"/></geometry><material name="pearl"/></visual>
+  <visual><origin xyz="0.09 0 -0.055"/><geometry><sphere radius="0.034"/></geometry><material name="carbon"/></visual>
+  <visual><origin rpy="0 0 0.785398"/><geometry><box size="0.45 0.022 0.022"/></geometry><material name="carbon"/></visual>
+  <visual><origin rpy="0 0 -0.785398"/><geometry><box size="0.45 0.022 0.022"/></geometry><material name="carbon"/></visual>
+ </link>
+ <link name="rotor_0">
+  <inertial><mass value="0.06"/><inertia ixx="0.000026" iyy="0.000026" izz="0.00005" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><cylinder radius="0.017" length="0.033"/></geometry><material name="orange"/></visual>
+  <visual><origin xyz="0 0 0.02"/><geometry><box size="0.2286 0.016 0.003"/></geometry><material name="carbon"/></visual>
+  <collision><geometry><cylinder radius="0.017" length="0.033"/></geometry></collision>
+ </link>
+ <joint name="spin_0" type="continuous">
+  <parent link="base_link"/><child link="rotor_0"/>
+  <origin xyz="0.1591 0.1591 0.023"/><axis xyz="0 0 1"/>
+ </joint>
+ <link name="rotor_1">
+  <inertial><mass value="0.06"/><inertia ixx="0.000026" iyy="0.000026" izz="0.00005" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><cylinder radius="0.017" length="0.033"/></geometry><material name="orange"/></visual>
+  <visual><origin xyz="0 0 0.02"/><geometry><box size="0.2286 0.016 0.003"/></geometry><material name="carbon"/></visual>
+  <collision><geometry><cylinder radius="0.017" length="0.033"/></geometry></collision>
+ </link>
+ <joint name="spin_1" type="continuous">
+  <parent link="base_link"/><child link="rotor_1"/>
+  <origin xyz="-0.1591 0.1591 0.023"/><axis xyz="0 0 -1"/>
+ </joint>
+ <link name="rotor_2">
+  <inertial><mass value="0.06"/><inertia ixx="0.000026" iyy="0.000026" izz="0.00005" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><cylinder radius="0.017" length="0.033"/></geometry><material name="orange"/></visual>
+  <visual><origin xyz="0 0 0.02"/><geometry><box size="0.2286 0.016 0.003"/></geometry><material name="carbon"/></visual>
+  <collision><geometry><cylinder radius="0.017" length="0.033"/></geometry></collision>
+ </link>
+ <joint name="spin_2" type="continuous">
+  <parent link="base_link"/><child link="rotor_2"/>
+  <origin xyz="-0.1591 -0.1591 0.023"/><axis xyz="0 0 1"/>
+ </joint>
+ <link name="rotor_3">
+  <inertial><mass value="0.06"/><inertia ixx="0.000026" iyy="0.000026" izz="0.00005" ixy="0" ixz="0" iyz="0"/></inertial>
+  <visual><geometry><cylinder radius="0.017" length="0.033"/></geometry><material name="orange"/></visual>
+  <visual><origin xyz="0 0 0.02"/><geometry><box size="0.2286 0.016 0.003"/></geometry><material name="carbon"/></visual>
+  <collision><geometry><cylinder radius="0.017" length="0.033"/></geometry></collision>
+ </link>
+ <joint name="spin_3" type="continuous">
+  <parent link="base_link"/><child link="rotor_3"/>
+  <origin xyz="0.1591 -0.1591 0.023"/><axis xyz="0 0 -1"/>
+ </joint>
+</robot>
