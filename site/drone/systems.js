@@ -28,16 +28,19 @@ export function power(o,model,force=1){
  Object.assign(s,motor(s));
  const m=motors[o.kv],n=o.count,walk=model.walk,mass=model.mass+o.extra/1000;
  const gf=mass*250,thrust=walk?0:m.max/gf;
- const servoRun=n*(s.free+(s.stall-s.free)*o.load/100),servoPeak=n*s.stall,rail=servoPeak*1.25;
+ // Compare a fixed mechanical load against the available stall torque.
+ const torque=ref.kgcm*o.load/100,utilization=Math.min(1,torque/s.kgcm);
+ const servoRun=n*(s.free+(s.stall-s.free)*utilization),servoPeak=n*s.stall,rail=servoPeak*1.25;
  const pack=(amps,bec)=>amps+(bec*s.v+4)/(.9*11.1);
  const amps=pack(walk?0:4*drawAt(m,gf*force),servoRun),peak=pack(walk?0:4*m.amps.at(-1),servoPeak);
  const problems=[];
+ if(n&&utilization>=1)problems.push('Đã đạt hoặc vượt mô-men khóa servo.');
  if(servoPeak>o.bec)problems.push('Dòng khóa vượt giới hạn BEC.');
  else if(rail>o.bec)problems.push('BEC thiếu dự phòng 25%.');
  if(peak>o.mah*o.cRate/1000)problems.push('Vượt mức xả danh định của pin.');
  if(!walk&&thrust<=1)problems.push('Không đủ lực nâng.');
  if(model.id==='spot'&&n!==12)problems.push('SpotMicro cần 12 servo.');
- return {mass,m,s,thrust,servoRun,servoPeak,rail,amps,peak,watts:amps*11.1,peakW:peak*11.1,minutes:o.mah*.048/amps,problems};
+ return {mass,m,s,thrust,torque,utilization,servoRun,servoPeak,rail,amps,peak,watts:amps*11.1,peakW:peak*11.1,minutes:o.mah*.048/amps,problems};
 }
 export function contact(o,mass,area,grounded){
  const soft=o.soil!=='hard',mu=TABLE.grip[soft?'sand':'concrete'][o.weather][1],pressure=mass*9.81/area;

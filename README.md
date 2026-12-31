@@ -1,5 +1,7 @@
 # real2Dsim
 
+**[DroneLab VN · Vietnam WebGIS](site/drone/README.md)** — [Launch the flight simulator](https://base27-cvnss.github.io/real2dsim/) or run `node server/dev.mjs` and open [localhost:8120/drone/](http://localhost:8120/drone/).
+
 [![A robot walks from a flat checker floor onto a real forest trail and falls](site/media/fall.webp)](site/media/real2dsim_en.mp4)
 
 Drive a walking or wheeled robot over ground that was measured in the real world, in your browser. Physics is MuJoCo running on your own computer. There is nothing to install, no account and no advertising.
@@ -183,6 +185,8 @@ Not checked by an independent tool yet:
 **[Experimental / Untested]** For robots with four legs, three joints in each, and no sensors or policy yet. The page puts a simulated MPU-6050 on the robot and connects it to a small balance program and a gait. "Tune for this robot" looks for numbers that suit it. Then the page shows how often the robot stays up and keeps walking with the block and without it, on runs that were not used for tuning.
 
 Pick your servo, or type the two numbers from its data sheet:
+
+The original MG996R trials below used 0.14 s/60°. The current simulator uses the [TowerPro rating](https://towerpro.com.tw/product/mg996r/) of 0.15 s/60° at 6 V.
 
 | Servo | Data sheet | Weight the sample gait carried | Runs that stay up, without and with the block |
 |---|---|---|---|

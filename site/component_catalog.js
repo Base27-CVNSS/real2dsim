@@ -1,3 +1,4 @@
+// DroneLab VN modification: use the TowerPro MG996R product specifications.
 // Copyright (c) 2026 Phan Tran Anh Quan (Jokejoker-designer)
 // SPDX-License-Identifier: Apache-2.0
 //
@@ -63,9 +64,9 @@ export const CATALOG = {
     manufacturer: 'TowerPro', partNumber: 'MG996R',
     imagePath: 'assets/components/mg996r.webp',
     keySpecs: [
-      [['Điện áp làm việc', 'Operating voltage'], ['4,8 – 7,2 V (khuyến nghị 6 V)', '4.8 – 7.2 V (6 V nominal)']],
+      [['Điện áp làm việc', 'Operating voltage'], ['4,8 – 6,6 V', '4.8 – 6.6 V']],
       [['Mô-men khóa', 'Stall torque'], ['9,4 kg·cm @ 4,8 V · 11 kg·cm @ 6 V', '9.4 kg·cm @ 4.8 V · 11 kg·cm @ 6 V']],
-      [['Dòng khóa', 'Stall current'], ['2,5 A @ 6 V', '2.5 A @ 6 V']],
+      [['Dòng khóa', 'Stall current'], ['1,4 A (hãng không ghi điện áp đo)', '1.4 A (test voltage unspecified)']],
       [['Kích thước & khối lượng', 'Size & mass'], ['40,7 × 19,7 × 42,9 mm · 55 g', '40.7 × 19.7 × 42.9 mm · 55 g']],
     ],
     wiringNote: [

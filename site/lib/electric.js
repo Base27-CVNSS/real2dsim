@@ -1,3 +1,4 @@
+// DroneLab VN modification: use the TowerPro MG996R product specifications.
 // Copyright (c) 2026 Phan Tran Anh Quan (Jokejoker-designer)
 // SPDX-License-Identifier: MPL-2.0
 //
@@ -23,7 +24,7 @@ export const PARTS = {
   servos: {
     kg35: {"name": "DS3235", "kg": 0.06, "volts": [[5, 29, 0.13, 1.9], [6, 32, 0.12, 2.1], [7.4, 35, 0.11, 2.3]], "range": [5, 7.4], "idle": 0.005, "hot": 70, "size": [40, 20, 38.5], "url": "https://hajim.rochester.edu/me/sites/kelley/me240/DS3235-270_datasheet.pdf"},
     kg25: {"name": "DS3225", "kg": 0.06, "volts": [[5, 24.5, 0.16, 2.1], [6.8, 28, 0.14, 2.9]], "range": [4.8, 6.8], "idle": 0.005, "hot": 70, "size": [40, 20, 40.5], "url": "https://wiki-md.52pi.com/docs/D-0001"},
-    mg996r: {"name": "MG996R", "kg": 0.055, "volts": [[4.8, 9.4, 0.17, 2], [6, 11, 0.14, 2.5]], "range": [4.8, 7.2], "idle": 0.01, "hot": 70, "size": [40.7, 19.7, 42.9], "url": "https://www.datasheetcafe.com/mg996r-datasheet-digital-servo/", "guess": ["current at 4.8 V", "idle", "hot"]},
+    mg996r: {"name": "MG996R", "kg": 0.055, "volts": [[4.8, 9.4, 0.19, 1.12], [6, 11, 0.15, 1.4]], "range": [4.8, 6.6], "idle": 0.01, "hot": 70, "size": [40.7, 19.7, 42.9], "url": "https://towerpro.com.tw/product/mg996r/", "guess": ["current at 4.8 V", "voltage of stall current", "hot"]},
   },
   batteries: {
     ma2375s2: {"name": "MaxAmps 2375 2S", "cells": 2, "ah": 2.375, "mohm": 6, "amps": 49.88, "kg": 0.112, "url": "https://cdn.shopify.com/s/files/1/0609/0811/0079/files/MaxAmps_2375_2S_LiPo_Data_Sheet.pdf"},

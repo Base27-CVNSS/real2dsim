@@ -1,3 +1,4 @@
+// DroneLab VN modification: use the TowerPro MG996R product specifications.
 // Copyright (c) 2026 Phan Tran Anh Quan (Jokejoker-designer)
 // SPDX-License-Identifier: MPL-2.0
 //
@@ -7,7 +8,7 @@
 
 // Hobby servos as their makers sell them: the torque that stops them (kg·cm) and the time for 60 degrees without a load (s).
 /** The numbers printed on the data sheet or in the shop, at the highest voltage given. */
-export const SERVOS = { kg35: { kgcm: 35, sec: .11, volt: 7.4, like: 'DS3235' }, kg25: { kgcm: 25, sec: .14, volt: 6.8, like: 'DS3225' }, mg996r: { kgcm: 11, sec: .14, volt: 6, like: 'MG996R' } };
+export const SERVOS = { kg35: { kgcm: 35, sec: .11, volt: 7.4, like: 'DS3235' }, kg25: { kgcm: 25, sec: .14, volt: 6.8, like: 'DS3225' }, mg996r: { kgcm: 11, sec: .15, volt: 6, like: 'MG996R' } };
 /** What a visitor may type in. */
 export const LIMITS = { kgcm: [.5, 500], sec: [.02, 2] };
 /** Other motors: the torque comes from the robot file, and the joint is this many times stiffer than the page guesses from the weight. */

@@ -149,9 +149,10 @@ function bind(el){
   el.style.setProperty('--percent',100*(+el.value-el.min)/(el.max-el.min)+'%');
  }
  if(k==='course')surface();
- if(['servo','count','stall','load','kv','extra'].includes(k))s.amps=null;
+ if(['servo','count','stall','load','kv','extra','derate'].includes(k))s.amps=null;
  if(k==='altitude'&&!s.time){s.z=t.floor(0,0)+o.altitude;view?.reset(s,topView)}
- if(k==='servo'||k==='lot'){o.stall=servos[o.servo].stall;renderPanel(true)}
+ if(k==='servo')o.stall=servos[o.servo].stall;
+ if(k==='servo'||k==='lot'){s.amps=null;renderPanel(true)}
  if(o.auto&&requireAI(o,m.walk)){o.auto=false;clearKeys();status();signal('Chuyển sang thủ công. '+requireAI(o,m.walk))}
  report(o,m);redraw=true;
 }

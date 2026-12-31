@@ -60,7 +60,7 @@ export function controls(tab,m,o,net,custom,parked){
   ${bool('lot','Giả định hàng lô')}${o.lot?slider('derate','Mô-men so với hãng',30,100,1,'%'):''}
   <div id="data"></div>
   <div class="row">${number('stall','Dòng khóa (A)',.2,12,.05)}${number('bec','BEC (A)',.5,100,.5)}</div>
-  ${slider('load','Tải servo',0,100,1,'%')}${slider('extra','Tải thêm',0,4500,50,'g')}
+  ${slider('load','Tải so với mô-men hãng',0,100,1,'%')}${slider('extra','Tải thêm',0,4500,50,'g')}
   <div class="row">${number('mah','Pin 3S (mAh)',500,30000,100)}${number('cRate','Mức xả (C)',1,150)}</div></section>
   <section><h3>Kết quả ước tính</h3><div id="power"></div>
   <small>Ước tính ở 11,1 V. Đỉnh theo bảng thử, chưa gồm xung quá áp. Đo trên phần cứng trước khi chọn mạch.</small></section>`;
@@ -85,13 +85,13 @@ export function report(o,m){
  const p=power(o,m),v=p.s;
  document.getElementById('peak').innerHTML=spec('Đỉnh ước tính',p.peakW.toFixed(0)+' W · '+p.peak.toFixed(1)+' A')+spec('Pin đầy · LiPo 3S','12,6 V')+spec('BEC dự phòng 25%',v.v+' V · ≥ '+bec(p)+' A')+(p.problems.length?'<p class="warn">'+p.problems.join(' ')+'</p>':'');
  document.getElementById('data').innerHTML=spec('Nguồn servo',v.v+' V')+spec('Mô-men khóa',v.kgcm.toFixed(2)+' kgf·cm')+spec('Không tải',v.sec+' s/60°')+
- spec('Tốc độ theo tải',(v.v0*(1-o.load/100)).toFixed(2)+' rad/s')+
- '<small>'+(o.lot?'Giả định hàng lô chưa đo. Chỉnh hệ số và dòng khóa theo mẫu thực tế.':'Mô-men và tốc độ theo hãng. '+(o.servo==='high'?'Dòng khóa hãng 1,4 A, không ghi điện áp đo.':'Dòng khóa giả định, có thể chỉnh.'))+'</small>'+
+ spec('Mô-men yêu cầu',p.torque.toFixed(2)+' kgf·cm')+spec('Tốc độ theo tải',(v.v0*(1-p.utilization)).toFixed(2)+' rad/s')+
+ '<small>'+(o.lot?'Giả định hàng lô chưa đo. Chỉnh hệ số và dòng khóa theo mẫu thực tế.':'Mô-men và tốc độ theo hãng. '+(o.servo==='high'?'Dòng khóa hãng 1,4 A, không ghi điện áp đo. Giá trị nhập bên dưới sẽ được dùng để tính.':'Dòng khóa giả định, có thể chỉnh.'))+'</small>'+
  link('https://towerpro.com.tw/product/'+v.page+'/','TowerPro')+(!m.walk?' · '+link(motorURL,'SunnySky'):'');
  el.innerHTML=spec('Tổng khối lượng',p.mass.toFixed(2)+' kg')+
  (m.walk?'':spec('Lực đẩy / trọng lượng',p.thrust.toFixed(2)+' ×')+spec('Dòng lớn nhất bảng thử',p.m.amps.at(-1)+' A/motor'))+
  spec('Pin danh định / đầy','11,1 / 12,6 V')+spec('Tải ước tính',p.amps.toFixed(2)+' A · '+p.watts.toFixed(1)+' W')+
- spec('Đỉnh theo bảng thử',p.peak.toFixed(1)+' A · '+p.peakW.toFixed(0)+' W')+spec('Servo khóa đồng thời',p.servoPeak.toFixed(2)+' A')+
+ spec('Đỉnh theo bảng thử',p.peak.toFixed(1)+' A · '+p.peakW.toFixed(0)+' W')+spec('Dòng tải servo',p.servoRun.toFixed(2)+' A')+spec('Servo khóa đồng thời',p.servoPeak.toFixed(2)+' A')+
  spec('BEC +25% dự phòng',v.v+' V · ≥ '+bec(p)+' A')+spec('Dùng 80% pin',p.thrust<=1&&!m.walk?'Không thể treo':p.minutes.toFixed(1)+' phút')+
  '<p class="'+(p.problems.length?'warn':'good')+'">'+(p.problems.join(' ')||'Trong giới hạn tải đã nhập.')+'</p>';
 }

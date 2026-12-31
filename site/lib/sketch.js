@@ -1,3 +1,4 @@
+// DroneLab VN modification: update the MG996R supply example.
 // Copyright (c) 2026 Phan Tran Anh Quan (Jokejoker-designer)
 // SPDX-License-Identifier: MPL-2.0
 //
@@ -176,7 +177,7 @@ ${pwm ? T('MPU-6050: VCC vào 3V3, GND vào GND, SDA vào 21, SCL vào 22. Chỉ
 ESP32: SDA 21, SCL 22.   ESP32-C3: SDA 8, SCL 9.   ESP8266: SDA 4 (D2), SCL 5 (D1).`}
 ${pwm ? `${T('Dây tín hiệu 12 servo', 'Signal wires of the 12 servos')}: ${order(an, set).map((j, i) => `${plain(j.name)} GPIO ${PINS[i]}`).join(', ')}.` : T('Dây tín hiệu servo vào kênh 0 tới 11 của PCA9685, đúng thứ tự trong bảng SERVO.', 'Signal wires of the servos to channels 0 to 11 of the PCA9685, in the order of the SERVO table.')}
 ${T('Nguồn servo đi dây riêng, đủ to, qua một mạch chia nguồn. Đừng cho dòng servo chạy qua ESP32 hay qua mạch PCA9685. Nối chung GND.', 'Give the servos their own supply over thick wires and a power distribution board. Do not run their current through the ESP32 or the PCA9685 board. Join the grounds.')}
-${T('Tính dòng đỉnh: dòng khóa (stall current) trong tờ thông số nhân 12. Ví dụ MG996R ghi 2,5 A, 12 con là 30 A.', 'Peak current: the stall current in the data sheet times 12. The MG996R, for one, says 2.5 A, so 12 of them take 30 A.')}
+${T('TowerPro ghi dòng khóa MG996R là 1,4 A, chưa nêu điện áp đo. Nếu cả 12 servo cùng khóa, ước tính 16,8 A. Kiểm tra dòng thực và dự phòng khi chọn nguồn.', 'TowerPro lists 1.4 A at stall for the MG996R with no test voltage. Twelve simultaneous stalls would draw an estimated 16.8 A. Measure your servos and allow headroom.')}
 
 ${T('CÁC BƯỚC', 'STEPS')}
 1. ${T(`Mở ${N}/${N}.ino bằng Arduino IDE, chọn mạch, nạp. Không cần cài thư viện.`, `Open ${N}/${N}.ino in the Arduino IDE, pick your board, upload. No library to install.`)}

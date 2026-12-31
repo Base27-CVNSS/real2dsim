@@ -1,5 +1,7 @@
 # real2Dsim
 
+**[DroneLab VN · WebGIS Việt Nam](site/drone/README.md)** — [Chạy trực tuyến](https://base27-cvnss.github.io/real2dsim/) · Chạy cục bộ bằng `node server/dev.mjs`, sau đó mở [localhost:8120/drone/](http://localhost:8120/drone/).
+
 [![Robot đang đi trên nền caro phẳng thì bước sang lối rừng thật rồi ngã](site/media/fall.webp)](site/media/real2dsim_vi.mp4)
 
 Lái robot có chân hoặc có bánh xe trên mặt đất đo từ nơi có thật, ngay trong trình duyệt. Vật lý là MuJoCo, chạy trên máy của bạn. Không cài gì, không cần tài khoản, không quảng cáo.
@@ -183,6 +185,8 @@ Chưa có công cụ độc lập nào kiểm những điểm sau:
 **[Experimental / Untested]** Dành cho robot bốn chân, mỗi chân ba khớp, chưa có cảm biến lẫn policy. Trang gắn một con MPU-6050 giả lên robot, nối nó với một đoạn mã giữ thăng bằng và một dáng đi. Bấm "Tự chỉnh cho robot này" thì trang tìm bộ số hợp với robot. Sau đó trang cho xem có khối và không có khối thì robot đứng vững và đi tiếp được bao nhiêu lượt, đếm trên những lượt chưa dùng để chỉnh.
 
 Chọn đúng servo bạn có, hoặc gõ hai con số trên tờ thông số:
+
+Các lượt thử MG996R trước đây dùng 0,14 giây/60°. Mô phỏng hiện lấy 0,15 giây/60° ở 6 V theo [TowerPro](https://towerpro.com.tw/product/mg996r/).
 
 | Servo | Tờ thông số | Dáng đi mẫu cõng được | Số lượt đứng vững, không khối và có khối |
 |---|---|---|---|
